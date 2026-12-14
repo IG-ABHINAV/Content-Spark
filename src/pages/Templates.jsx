@@ -1,5 +1,6 @@
+import { readList as load, writeSaved } from '../data/records';
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Bookmark, Copy, Plus, Trash2 } from "lucide-react";
 import { useTheme } from "../contexts/ThemeContext";
 import "./StationTools.css";
@@ -41,15 +42,6 @@ const samples = [
     rating: 4.9, uses: 15200,
   },
 ];
-
-function load(key) {
-  try {
-    const items = JSON.parse(localStorage.getItem(key) || "[]");
-    return Array.isArray(items) ? items : [];
-  } catch {
-    return [];
-  }
-}
 
 function TemplateForm({ onSave, onClose }) {
   function submit(event) {
@@ -106,7 +98,8 @@ export default function Templates() {
   const [bookmarks, setBookmarks] = useState(() => load("bookmarkedTemplates"));
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
+  const { state } = useLocation();
+  const [category, setCategory] = useState(() => Object.keys(categories).includes(state?.board) ? state.board : "all");
   const [sort, setSort] = useState("recent");
   const [message, setMessage] = useState("");
   const [removing, setRemoving] = useState(null);
@@ -127,7 +120,8 @@ export default function Templates() {
 
   function save(key, item) {
     try {
-      localStorage.setItem(key, JSON.stringify(item));
+      if (Array.isArray(item)) writeSaved(key, item);
+      else localStorage.setItem(key, JSON.stringify(item));
       setMessage("");
       return true;
     } catch {

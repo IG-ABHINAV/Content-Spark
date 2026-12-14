@@ -83,13 +83,13 @@ function useTrain(reducedMotion) {
   return { progress, playing, toggle, pause };
 }
 
-function RoomTools({ back, close, orbit, setOrbit, station }) {
+function RoomTools({ back, close, fromWalk, orbit, setOrbit, station }) {
   const { isDarkMode, toggleTheme } = useTheme();
   return (
     <>
       <div className="cs-rail__room-actions">
         <button className="cs-rail__back" type="button" onClick={close} ref={back}>
-          <ArrowLeft size={18} aria-hidden="true" /> Back to train
+          <ArrowLeft size={18} aria-hidden="true" /> {fromWalk ? "Back to walk" : "Back to train"}
         </button>
         <button className="cs-rail__theme" type="button" onClick={toggleTheme}
           aria-label={isDarkMode ? "Use light controls" : "Use dark controls"}>
@@ -109,7 +109,8 @@ function RoomTools({ back, close, orbit, setOrbit, station }) {
 
 export default function SparkStage({ routeTool }) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
+  const fromWalk = useRef(state?.fromWalk === true);
   const route = pathname.toLowerCase().replace(/\/+$/, "") || "/";
   const matched = stations.findIndex(stop => stop.route === route);
   const focusStop = matched < 0 ? null : matched;
@@ -139,7 +140,7 @@ export default function SparkStage({ routeTool }) {
   const onSelectBranch = useCallback(index => {
     if (branches[index]) onSelectStop(stops.length + index);
   }, [onSelectStop]);
-  const close = useCallback(() => navigate("/", { replace: true }), [navigate]);
+  const close = useCallback(() => navigate(fromWalk.current ? "/explore" : "/", { replace: true }), [navigate]);
 
   // The URL is the single source of truth: deep links and browser Back move
   // the same camera as the wagons, buildings and keyboard controls.
@@ -208,7 +209,7 @@ export default function SparkStage({ routeTool }) {
         </div>
         {inside && (
           <>
-            <RoomTools back={back} close={close} orbit={orbit} setOrbit={setOrbit} station={station.name} />
+            <RoomTools fromWalk={fromWalk.current} back={back} close={close} orbit={orbit} setOrbit={setOrbit} station={station.name} />
             <div className="cs-rail__workspace" key={station.route} id={panelId} data-ready={revealed}
               role="region" tabIndex={0} aria-label={station.name + " workspace"} inert={!revealed}>
               {routeTool}

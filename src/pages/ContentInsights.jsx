@@ -1,22 +1,16 @@
+import { readCollection } from '../data/records';
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import { useTheme } from "../contexts/ThemeContext";
 import "./StationTools.css";
 
 function readReport() {
-  try {
-    const list = key => {
-      const records = JSON.parse(localStorage.getItem(key) || "[]");
-      return Array.isArray(records) ? records : [];
-    };
-    return {
-      posts: list("contentHistory"), drafts: list("savedDrafts"),
-      calendar: list("scheduledPosts"), updated: new Date(),
-    };
-  } catch {
-    return { error: true, posts: [], drafts: [], calendar: [], updated: new Date() };
-  }
+  const [posts, drafts, calendar] = ["contentHistory", "savedDrafts", "scheduledPosts"].map(readCollection);
+  return {
+    posts: posts.value, drafts: drafts.value, calendar: calendar.value,
+    error: posts.damaged || drafts.damaged || calendar.damaged, updated: new Date(),
+  };
 }
 
 function rank(items, label) {
@@ -51,7 +45,8 @@ export default function ContentInsights() {
   const { isDarkMode } = useTheme();
   const [report, setReport] = useState(readReport);
   const [range, setRange] = useState("30");
-  const [tab, setTab] = useState("Overview");
+  const { state } = useLocation();
+  const [tab, setTab] = useState(() => ["Activity", "Topics", "Platforms"].includes(state?.signal) ? state.signal : "Overview");
 
   useEffect(() => {
     const refresh = () => setReport(readReport());
@@ -98,7 +93,8 @@ export default function ContentInsights() {
           <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>
         )}
       </div>
-      {report.error ? <p role="alert">Couldn’t read the local records. Try refreshing.</p> : <>
+      {report.error && <p role="status">Showing available records only. Some local data couldn’t be read as-is.</p>}
+      <>
         {tab === "Overview" && <>
           <div className="st-rule st-counter">
             {totals.map(([name, count]) => <div key={name}>
@@ -119,7 +115,7 @@ export default function ContentInsights() {
             {range !== "all" && <button onClick={() => setRange("all")}>Show all time</button>}
           </div>
         </div>}
-      </>}
+      </>
       <div className="st-links st-line">
         <Link to="/history">Open Depot</Link><Link to="/calendar">Calendar</Link><Link to="/suggestions">Idea Office</Link>
       </div>

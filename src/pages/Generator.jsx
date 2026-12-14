@@ -1,3 +1,5 @@
+import { readList, writeSaved } from '../data/records';
+import { requestDownload } from '../data/download';
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
@@ -82,14 +84,14 @@ function parseContent(text) {
 
 function storeItem(brief, content, draft = false) {
   const storageKey = draft ? "savedDrafts" : "contentHistory";
-  const list = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  const list = readList(storageKey);
   const date = new Date().toISOString();
   const item = {
     id: Date.now().toString(), ...brief, ...content,
     ...(draft ? { type: "draft", savedAt: date } : { createdAt: date }),
   };
   list.unshift(item);
-  localStorage.setItem(storageKey, JSON.stringify(draft ? list : list.slice(0, 100)));
+  writeSaved(storageKey, draft ? list : list.slice(0, 100));
 }
 
 function SelectField({ label, name, value, onChange }) {
@@ -142,6 +144,7 @@ function ExampleTickets({ example, onOpen }) {
 
 function Output({ brief, content, sample, onClose }) {
   const [feedback, setFeedback] = useState("");
+  const [manual, setManual] = useState("");
   const [error, setError] = useState("");
   const { titles, hashtags, description } = content;
   const heading = sample ? "Example" : "Generated Content";
@@ -156,20 +159,19 @@ function Output({ brief, content, sample, onClose }) {
   const copy = async (text, key) => {
     try {
       await navigator.clipboard.writeText(text);
+      setManual("");
       setError("");
       setFeedback(key);
     } catch {
+      setManual(text);
       setError("Clipboard access is blocked. Select the text to copy it manually.");
     }
   };
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `content-${new Date().toISOString().slice(0, 10)}.md`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const ok = requestDownload(markdown, "text/markdown", `content-${new Date().toISOString().slice(0, 10)}.md`);
+    setError(ok ? "" : "Download unavailable. Use Copy all or select the text below.");
+    setManual(ok ? "" : markdown);
   };
 
   const save = () => {
@@ -238,6 +240,8 @@ function Output({ brief, content, sample, onClose }) {
       </div>
       <div className="sg-sr" role="status">{feedback && (feedback === "draft" ? "Draft saved" : "Copied")}</div>
       {error && <p className="sg-error" role="alert">{error}</p>}
+      {manual && <textarea readOnly rows={6} aria-label="Draft text" dir="auto" value={manual}
+        onFocus={event => event.currentTarget.select()} style={{ width: "100%" }} />}
       {!sample && <Link className="sg-link" to="/history"><History size={16} />View all history &amp; drafts</Link>}
     </article>
   );
@@ -283,7 +287,9 @@ export default function Generator() {
       if (searchParams.get(flag) !== "true") continue;
       try {
         const record = JSON.parse(localStorage.getItem(key));
-        if (!record) continue;
+        if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+        if (flag === "template" && (typeof record.template?.title !== "string" || typeof record.name !== "string" || (record.description != null && typeof record.description !== "string"))) continue;
+        if (flag !== "template" && typeof record.topic !== "string" && typeof record.title !== "string" && typeof record.description !== "string" && !Array.isArray(record.titles)) continue;
         const brief = briefFrom(record);
         if (flag === "template") {
           brief.topic = (record.template?.title || "").replace(/\[[^\]]+\]/g, "").trim();

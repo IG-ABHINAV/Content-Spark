@@ -1,3 +1,4 @@
+import { readCollection, writeSaved } from '../data/records';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Check, Copy, Plus, Repeat, Save, Trash2, X } from 'lucide-react';
@@ -202,13 +203,9 @@ export default function Calendar() {
   const returning = useRef(false);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('scheduledPosts') || '[]');
-      if (!Array.isArray(saved)) throw new Error();
-      setPosts(saved);
-    } catch {
-      setMessage('Could not open your schedule. Check browser storage.');
-    }
+    const saved = readCollection('scheduledPosts');
+    setPosts(saved.value);
+    if (saved.damaged) setMessage('Some saved posts couldn’t be read as-is. Originals are unchanged.');
   }, []);
 
   useEffect(() => {
@@ -220,7 +217,7 @@ export default function Calendar() {
 
   function persist(next, feedback) {
     try {
-      localStorage.setItem('scheduledPosts', JSON.stringify(next));
+      writeSaved('scheduledPosts', next);
       setPosts(next);
       setMessage(feedback);
       return true;

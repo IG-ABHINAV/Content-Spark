@@ -1,0 +1,96 @@
+.walk { position: relative; width: 100%; height: 100vh; height: 100dvh; isolation: isolate; overflow: hidden; background: #e8caa4; color: #fff8e4; user-select: none; touch-action: none; font: 600 15px/1.4 system-ui, sans-serif; }
+.walk-scene { display: block; width: 100%; height: 100%; outline: none; touch-action: none; cursor: grab; }
+.walk-scene:active { cursor: grabbing; }
+.walk :is(a,button) { display: inline-flex; gap: 8px; align-items: center; justify-content: center; padding: 0 16px; min-height: 45px; min-width: 45px; border: 1px solid #ffecc350; border-radius: 50px; background: #27211ce8; color: #fff5dd; box-shadow: 0 3px 12px #31180328; font-weight: 640; cursor: pointer; }
+.walk :is(a,button):focus-visible { outline: 3px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 6px #762709; }
+.walk :is(a,button):hover { background: #493932; }
+.walk-top,.walk-tools,.walk-locator,.walk-bearing { display: flex; align-items: center; gap: 9px; }
+.walk-top { position: absolute; inset: max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) auto max(24px,env(safe-area-inset-left)); justify-content: space-between; pointer-events: none; }
+.walk-top :is(button,a) { pointer-events: auto; }
+.walk-top svg,.walk-bearing svg { width: 19px; height: 19px; }
+.walk-locator,.walk-hint { pointer-events: none; position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; text-shadow: 0 1px 3px #120801; }
+.walk-locator { top: max(20px,env(safe-area-inset-top)); background: #22150cb8; padding: 7px 15px 7px 11px; min-height: 44px; border-radius: 50px; }
+.walk-bearing { font-variant-numeric: tabular-nums; color: #ffce7a; gap: 4px; margin-right: 2px; padding-right: 10px; border-right: 1px solid #fffc; font-size: .75rem; }
+.walk-hint { bottom: max(25px,env(safe-area-inset-bottom)); background: #22150cbc; padding: 9px 17px; border-radius: 30px; font-size: .85rem; }
+.walk-phone, .walk-stick { display:none; }
+.walk .walk-enter { position: absolute; inset: auto max(24px,env(safe-area-inset-right)) max(25px,env(safe-area-inset-bottom)) auto; padding: 12px 17px; background: #a93713; border: 1px solid #ffc174; box-shadow: inset 0 1px 0 #ffd69588,0 3px 0 #62200d,0 3px 21px #2a100648; }
+.walk-enter kbd { padding-inline: 6px; border: 1px solid #fffd; border-radius: 4px; }
+.walk-plan,.walk-failure { position: absolute; inset: 0; margin: auto; width: min(490px,94vw); height: fit-content; max-height: 94dvh; padding: clamp(14px,4vw,25px); border-radius: 20px; color: #362920; background: #f9e9cc; border: 2px solid #fff1d9; box-shadow: 0 24px 60px #260f0345; overflow: auto; touch-action: pan-y; }
+.walk-plan::backdrop { background: #21120785; }
+.walk-plan-head { display: flex; justify-content: space-between; align-items: center; }
+.walk-plan-head small { font-size: .7rem; font-weight: 780; letter-spacing: .16em; color: #9c3415; }
+.walk h2 { font: 500 2rem Georgia,serif; letter-spacing: -.035em; }
+.walk-plan-head button { padding: 0; }
+.walk-plan p { margin: 12px 0; line-height: 1.55; font-size: .89rem; font-weight: 500; }
+.walk-diagram { position: relative; margin-block: 15px; overflow: hidden; border-radius: 9px; background: #ddbe95; }
+.walk-diagram svg { width: 100%; }
+.walk-diagram button { position: absolute; z-index: 1; transform: translate(-50%, -50%); padding: 5px; font-size: clamp(10px,2.7vw,13px); letter-spacing: -.04em; border-radius: 6px; min-height: 39px; min-width: 0; }
+.walk-diagram button:hover { text-decoration: underline; }
+.walk .walk-reset { width: 100%; }
+.walk-failure :is(a,button) { margin: 10px 8px 0 0; }
+@media (width < 840px),(pointer:coarse) {
+  .walk { font-size: 13px; }
+  .walk-wide,.walk-desktop { display: none; }
+  .walk-phone { display:block; }
+  .walk-top { inset: max(12px,env(safe-area-inset-top)) max(13px,env(safe-area-inset-right)) auto max(13px,env(safe-area-inset-left)); }
+  .walk-top :is(button,a) { padding: 0 12px; gap: 5px; }
+  .walk-top a { padding: 0; }
+  .walk-tools { gap: 6px; }
+  .walk-locator { top: max(68px,calc(env(safe-area-inset-top) + 54px)); left: max(14px,env(safe-area-inset-left)); transform: none; min-height: 32px; }
+  .walk-hint { bottom: max(160px,calc(env(safe-area-inset-bottom) + 146px)); font-size: .76rem; }
+  .walk-stick { display: grid; place-items: center; position: absolute; width: clamp(104px,27vw,132px); aspect-ratio: 1; bottom: max(20px,env(safe-area-inset-bottom)); left: max(18px,env(safe-area-inset-left)); border: 1.5px solid #fff9; background: #2714066b; border-radius: 50%; touch-action: none; box-shadow: inset 0 0 22px #1d100944; }
+  .walk-stick i { position: absolute; inset: 3px; text-align: center; font-size: 19px; color: #ffefd6b3; font-style: normal; pointer-events: none; }
+  .walk-stick span { display: grid; place-items: center; width: 43%; aspect-ratio: 1; background: #ffefcbde; color: #3b251a; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 4px 6px #180d034a; pointer-events: none; }
+  .walk .walk-enter { inset: auto max(14px,env(safe-area-inset-right)) max(42px,calc(env(safe-area-inset-bottom) + 30px)) auto; max-width: calc(100% - 150px); }
+}
+@media (height < 470px) { .walk-hint { display: none; } }
+.walk-stamp { border-left: 1px solid #fff9; padding-left: .6em; font-size: .78rem; color: #ffcf83; }
+.walk-ticket { padding: .65em 0; color: #652810; text-align: center; border-block: 1px dashed #996844; }
+.walk-ticket > div { display: grid; grid-template-columns: repeat(4,1fr); margin-top: .52em; }
+.walk-ticket > div > span { font-size: .77rem; }
+.walk-ticket i { display: grid; place-items: center; margin: 0 auto 3px; width: 26px; height: 26px; font: 700 11px system-ui; color: #88512a; border-radius: 50%; border: 1px dashed #96633e; }
+.walk-ticket [data-punched=true] i { color: #fff2cd; background: #245345; border: 1px solid #245345; font-size: 16px; }
+@media (width < 350px) { .walk-diagram button { font-size: 9px; padding: 3px; } .walk-ticket > div > span { font-size: .67rem; } }
+
+.walk .walk-attribution a { min-height: 0; padding: 0; background: transparent; box-shadow: none; border: 0; color: #653b21; font-size: .79rem; text-decoration: underline; }
+.walk::before {content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 52% 45%,transparent 49%,rgba(25,13,7,.22) 115%); }
+.walk .walk-gate { background:#17463ef5; border-color:#edc785; box-shadow:inset 0 1px 0 #ffdfad77,0 3px 0 #082920,0 3px 18px #2a100642; }
+.walk .walk-gate:hover { background:#205e50; }
+@media (width < 420px) {
+  .walk .walk-gate { padding:9px 12px; gap:5px; line-height:1.25; }
+  .walk-gate svg { flex:none; }
+}
+@media (width >= 840px) and (width < 960px) { .walk-hint { bottom:92px; } }
+
+/* One projected hotspot, not a row of duplicate station controls. */
+.walk .walk-marker[hidden] { display: none; }
+.walk .walk-marker {
+  position:absolute; transform:translate(-50%,-50%); gap:4px; padding:0 11px;
+  color:#fff6db; background:#311e10c9; border:1.5px solid #fff1ae;
+  box-shadow:0 0 0 5px #ffdb7c38, 0 2px 8px #40250d73;
+}
+.walk-marker kbd { font-size:.74rem; }
+.walk-lens {
+  position:fixed; inset:auto 0 max(env(safe-area-inset-bottom),18px); margin:auto;
+  width:min(405px,calc(100vw - 24px)); max-height:85dvh; touch-action:pan-y;
+  border:1px solid #fce9c567; border-radius:18px; padding:15px 17px;
+  color:#fff3d8; background:linear-gradient(135deg,#30251dee,#171b18f7);
+  box-shadow:0 12px 36px #29100055; overflow:auto;
+}
+.walk-lens::backdrop { background:linear-gradient(transparent 48%, #20100255); }
+.walk-lens-caption { padding-right:44px; }
+.walk-lens-caption small { color:#f4c786; letter-spacing:.09em; text-transform:uppercase; font-size:11px; }
+.walk-lens-caption h2 { font-size:1.6rem; }
+.walk-lens-caption p { font-size:14px; line-height:1.34; font-weight:460; }
+.walk .walk-lens-close { position:absolute; top:10px; right:10px; padding:0; }
+.walk-lens-actions { display:flex; gap:6px; margin-top:12px; }
+.walk .walk-lens-actions button { padding:0; }
+.walk .walk-lens-actions .walk-lens-cta { flex:1; color:#352011; background:#ffdda0; font-size:14px; }
+@media (max-height:500px) {
+  .walk-lens { display:none; }
+  .walk-lens[open] { display:block; inset:auto 0 5px; width:min(665px,97vw); padding:7px 10px; }
+  .walk-lens-caption { padding-right: 48px; }
+  .walk-lens-caption small { margin-right:10px; }
+  .walk-lens-caption h2 { display:inline; font-size:1.22rem; }
+  .walk-lens-actions { margin-top:6px; }
+}

@@ -3,6 +3,8 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import Landing from './pages/Landing';
 
+const Explore = lazy(() => import('./explore/Explore'));
+
 const stations = new Map([
   ['/suggestions', { name: 'Idea', Tool: lazy(() => import('./pages/Suggestions')) }],
   ['/generator', { name: 'Draft', Tool: lazy(() => import('./pages/Generator')) }],
@@ -26,7 +28,10 @@ class ToolBoundary extends Component {
     return (
       <div role="alert" className="spark-tool-message">
         <p>We couldn’t open this workspace.</p>
-        <Link to="/">Back to the train</Link>
+        <button type="button" onClick={() => window.location.reload()}>Reload this workspace</button>
+        <Link to={this.props.fromWalk ? '/explore' : '/'} replace>
+          {this.props.fromWalk ? 'Back to walk' : 'Back to the train'}
+        </Link>
       </div>
     );
   }
@@ -39,18 +44,27 @@ function Railway() {
   const station = stations.get(path);
   const Tool = station?.Tool;
   const legacyInsights = path === '/analytics';
-  const notFound = path !== '/' && !station && !legacyInsights;
-  const title = station?.name ?? (notFound ? 'Station not found' : 'Timeline Railway');
+  const exploring = path === '/explore';
+  const notFound = !exploring && path !== '/' && !station && !legacyInsights;
+  const title = station?.name ?? (exploring ? 'Explore the railway' : notFound ? 'Station not found' : 'Timeline Railway');
 
   useEffect(() => {
     document.title = `${title} | Content Spark`;
   }, [title]);
 
+  if (exploring) return (
+    <ToolBoundary>
+      <Suspense fallback={<div className="spark-tool-message" role="status">Opening the platform…</div>}>
+        <Explore />
+      </Suspense>
+    </ToolBoundary>
+  );
+
   // Keep the scene above the only route-dependent boundary. Query parameters
   // and history state stay on the original router entry for each workflow.
   const routeTool = Tool ? (
     <div className={`spark-tool ${colors.background}`}>
-      <ToolBoundary key={path}>
+      <ToolBoundary key={path} fromWalk={state?.fromWalk === true}>
         <Suspense fallback={<p role="status" className="spark-tool-message">Opening {station.name}…</p>}>
           <Tool />
         </Suspense>

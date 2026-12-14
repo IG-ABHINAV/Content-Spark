@@ -1,19 +1,11 @@
+import { readList, writeSaved } from '../data/records';
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Bookmark, Copy, Pencil, Trash2 } from "lucide-react";
 import { useTheme } from "../contexts/ThemeContext";
 import "./StationTools.css";
 
 const channels = ["YouTube", "Instagram", "TikTok", "Twitter", "LinkedIn", "Facebook"];
-
-function readList(key) {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) || "[]");
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
-}
 
 function itemTitle(item) {
   return item.topic || item.title || item.titles?.[0] || "Untitled";
@@ -34,7 +26,9 @@ export default function ContentHistory() {
   const [history, setHistory] = useState(() => readList("contentHistory"));
   const [drafts, setDrafts] = useState(() => readList("savedDrafts"));
   const [bookmarks, setBookmarks] = useState(() => readList("bookmarkedContent"));
-  const [tab, setTab] = useState(() => !history.length && drafts.length ? "drafts" : "history");
+  const { state } = useLocation();
+  const [tab, setTab] = useState(() => ["drafts", "history"].includes(state?.drawer)
+    ? state.drawer : !history.length && drafts.length ? "drafts" : "history");;
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("newest");
@@ -56,7 +50,8 @@ export default function ContentHistory() {
 
   function save(key, value) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      if (Array.isArray(value)) writeSaved(key, value);
+      else localStorage.setItem(key, JSON.stringify(value));
       setMessage("");
       return true;
     } catch {

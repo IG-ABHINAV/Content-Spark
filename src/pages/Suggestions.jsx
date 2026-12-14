@@ -1,6 +1,7 @@
+import { readList, writeSaved } from '../data/records';
 import { useState } from 'react';
 import { Bookmark, Copy, RefreshCw } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
 import './StationTools.css';
 
@@ -68,7 +69,9 @@ const sampleIdeas = {
 const Suggestions = () => {
   const navigate = useNavigate();
   const { isDarkMode } = useTheme();
-  const [selectedCategory, setSelectedCategory] = useState('trending');
+  const { state } = useLocation();
+  const [selectedCategory, setSelectedCategory] = useState(() =>
+    ['trending', 'competitor', 'hashtags'].includes(state?.ideaMode) ? state.ideaMode : 'trending');
   const [selectedPlatform, setSelectedPlatform] = useState('all');
   const [isLoading, setIsLoading] = useState(false);
   const [generated, setGenerated] = useState({});
@@ -76,14 +79,7 @@ const Suggestions = () => {
   const source = selectedPlatform + ':' + selectedCategory;
   const ideas = generated[source] ?? sampleIdeas[selectedCategory];
   const [message, setMessage] = useState('');
-  const [bookmarks, setBookmarks] = useState(() => {
-    try {
-      const records = JSON.parse(localStorage.getItem('bookmarkedSuggestions') || '[]');
-      return Array.isArray(records) ? records : [];
-    } catch {
-      return [];
-    }
-  });
+  const [bookmarks, setBookmarks] = useState(() => readList('bookmarkedSuggestions'));
   const categories = { trending: 'Trending', personalized: 'For you', competitor: 'Formats', hashtags: 'Hashtags' };
   const platforms = ['Instagram', 'LinkedIn', 'Twitter', 'TikTok', 'YouTube'];
 
@@ -94,7 +90,7 @@ const Suggestions = () => {
     setIsLoading(true);
     try {
       const userInterests = selectedCategory === 'personalized'
-        ? extractUserInterests(JSON.parse(localStorage.getItem('contentHistory') || '[]'))
+        ? extractUserInterests(readList('contentHistory'))
         : [];
 
       let prompt = '';
@@ -172,7 +168,7 @@ const Suggestions = () => {
   function toggleBookmark(key) {
     const next = bookmarks.includes(key) ? bookmarks.filter(id => id !== key) : [...bookmarks, key];
     try {
-      localStorage.setItem('bookmarkedSuggestions', JSON.stringify(next));
+      writeSaved('bookmarkedSuggestions', next);
       setBookmarks(next);
       setMessage('');
     } catch {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ChevronDown, Menu, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Footprints, Menu, X } from "lucide-react";
 import SparkStage from "../components/SparkStage";
 import { COFFEE_TOPIC, COFFEE_EXAMPLES } from "../data/coffee";
 import "./spark-landing.css";
@@ -134,6 +134,11 @@ function Introduction({ showSample, setShowSample }) {
           {showSample ? <><ArrowLeft size={16} aria-hidden="true" /> Back</> :
             <>See example <ArrowRight size={16} aria-hidden="true" /></>}
         </button>
+        {!showSample && (
+          <Link to="/explore" className="spark-action spark-explore spark-explore-mobile" title="Walk the railway in first or third person">
+            <Footprints size={18} aria-hidden="true" /> Explore
+          </Link>
+        )}
       </div>
       <section id="studio-example" className="spark-example" hidden={!showSample} aria-label="Sample brief">
         <h1>The first pour.</h1>
@@ -188,6 +193,11 @@ export default function Landing({ routeTool = null, notFound = false }) {
       <main id="main-content" tabIndex={-1}>
         {!routeTool && (notFound ? <MissingStation /> :
           <Introduction showSample={showSample} setShowSample={setShowSample} />)}
+        {!routeTool && !notFound && (
+          <Link to="/explore" className="spark-action spark-explore" title="Walk the railway in first or third person">
+            <Footprints size={19} aria-hidden="true" /> Explore
+          </Link>
+        )}
         <SparkStage routeTool={routeTool} />
       </main>
     </div>
