@@ -3,7 +3,9 @@ import * as T from 'three'
 import { makeLens } from '../src/explore/lens.js'
 import { instruments, toolState } from '../src/explore/instruments.js'
 import { destination, start } from '../src/explore/layout.js'
-const marker = { hidden:true, style:{}, setAttribute(k,v){ this[k]=v } }
+const label = { textContent:'' }
+const marker = { hidden:true, style:{}, setAttribute(k,v){ this[k]=v },
+  querySelector(selector){ assert.equal(selector,'.walk-marker-name'); return label } }
 const camera = new T.PerspectiveCamera(60,1,.045,99)
 const point = new T.Vector3()
 let transitions=0
@@ -26,6 +28,7 @@ for (const [w,h] of [[320,648],[390,844],[768,1024],[1363,936],[844,390]]) {
       assert.equal(lens.near?.i,i,'No target for stop '+i+' at '+w+'x'+h)
       assert.equal(marker.hidden,false)
       assert.match(marker['aria-label'], /^Inspect /)
+      assert.equal(label.textContent, marker['aria-label'], 'Touch label names the same instrument')
       const q=camera.quaternion.clone(), p=camera.position.clone()
       for(const item of choices){
         lens.focus(item)

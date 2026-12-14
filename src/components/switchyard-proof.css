@@ -1,0 +1,77 @@
+/* Local to Depot and Generator. Do not retheme the carriage or fixed HUD. */
+.sy-proof {
+  container-type:inline-size; margin-block:14px; padding-inline:4px; min-width:0;
+  color:var(--cs-ink); font:550 .91rem/1.5 system-ui,sans-serif;
+  overflow-wrap:anywhere; text-align:left;
+}
+.sy-proof * { box-sizing:border-box; min-inline-size:0 }
+.sy-proof.sy-proof > summary {
+  display:flex; align-items:center; gap:.55rem; cursor:pointer;
+  min-height:46px; margin:0; padding:8px 10px; list-style:none;
+  border-block:1px dashed var(--cs-field); color:var(--cs-ink);
+  font:700 .97rem/1.3 system-ui,sans-serif;
+}
+.sy-proof > summary::-webkit-details-marker { display:none }
+.sy-proof > summary::after { content:'+'; margin-left:auto; font:700 1.25rem/1 system-ui }
+.sy-proof[open] > summary::after { content:'−' }
+.sy-proof > summary svg { color:var(--cs-accent); flex:none }
+.sy-proof__bench { display:grid; gap:10px; padding-block:12px }
+.sy-proof__bar,.sy-proof__tools { display:flex; align-items:flex-end; flex-wrap:wrap; gap:8px }
+.sy-proof__bar label { flex:1 1 150px }
+.sy-proof__bar > button { flex:0 1 auto }
+.sy-proof.sy-proof label { display:grid; gap:5px; font:680 .83rem/1.4 system-ui }
+.sy-proof.sy-proof :is(select,button,textarea) {
+  min-height:44px; max-width:100%; padding:8px 10px; margin:0;
+  border-radius:7px; border:1px solid var(--cs-field);
+  color:var(--cs-ink); background:var(--cs-card); box-shadow:none; text-shadow:none;
+}
+.sy-proof.sy-proof :is(select,textarea) {
+  font:500 1rem/1.4 system-ui; width:100%; text-overflow:ellipsis;
+}
+.sy-proof.sy-proof button {
+  cursor:pointer; display:inline-flex; align-items:center; justify-content:center;
+  gap:6px; font:650 .84rem/1.3 system-ui;
+}
+.sy-proof.sy-proof button:hover { background:var(--cs-hover) }
+.sy-proof.sy-proof :is(summary,button,select,a,textarea):focus-visible { outline:3px solid var(--cs-accent); outline-offset:2px }
+.sy-proof__tracks { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+.sy-proof__card {
+  display:flex; flex-direction:column; gap:10px; position:relative;
+  overflow:hidden; padding:13px 11px 11px; background:var(--cs-card); color:var(--cs-ink);
+  border:1px solid var(--cs-line); border-top:4px solid var(--cs-accent);
+  border-radius:4px 4px 10px 10px; box-shadow:var(--cs-panel); text-shadow:none;
+}
+.sy-proof__card + .sy-proof__card { border-top-color:var(--cs-success) }
+.sy-proof__letter { font:720 .73rem/1.3 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.05em }
+.sy-proof__window { flex:1; display:flex; flex-direction:column; padding:12px 0 2px; border-block:1px dashed var(--cs-field) }
+.sy-proof.sy-proof .sy-proof__copy {
+  margin:0; font:450 1rem/1.5 system-ui,sans-serif;
+  overflow-wrap:anywhere; white-space:pre-wrap; text-align:start; unicode-bidi:plaintext;
+}
+.sy-proof__copy[data-folded="true"] {
+  overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical;
+  -webkit-line-clamp:var(--sy-proof-lines); max-height:calc(var(--sy-proof-lines) * 1.5em);
+}
+.sy-proof.sy-proof .sy-proof__more {
+  margin-top:auto; align-self:flex-start; background:transparent;
+  padding:6px 2px; border:0; text-decoration:underline; text-underline-offset:3px; color:var(--cs-accent);
+}
+.sy-proof__tools > button { flex:1 1 auto }
+.sy-proof__card > [role="status"]:empty { display:none }
+.sy-proof small { display:block; font-size:.8rem; line-height:1.45 }
+@container (min-width: 405px) {
+  .sy-proof__tracks[data-pair="true"] { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sy-proof[open] .sy-proof__bench { animation:sy-proof-in .17s ease-out }
+  @keyframes sy-proof-in { from {opacity:.2; transform:translateY(-3px)} to {opacity:1; transform:none} }
+}
+@media (prefers-reduced-motion:reduce) {
+  .sy-proof.sy-proof :is(select,button,textarea) {transition:none}
+}
+.sy-proof__switch { display:none; width:100%; height:24px; margin-bottom:-10px; pointer-events:none }
+@container (min-width:405px) { .sy-proof__switch { display:block } }
+@media (prefers-reduced-motion:no-preference) {
+  .sy-proof__switch path:last-child { animation:sy-proof-switch .46s ease-out both }
+  @keyframes sy-proof-switch { from {stroke-dashoffset:0} to {stroke-dashoffset:-92} }
+}

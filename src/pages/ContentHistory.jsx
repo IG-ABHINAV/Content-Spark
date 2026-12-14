@@ -1,5 +1,7 @@
+import SwitchyardProof from '../components/SwitchyardProof';
 import { board, refreshTicket } from '../data/dispatch.js';
 import { readList, writeSaved } from '../data/records';
+import RevisionCounter from '../components/RevisionCounter.jsx';
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Bookmark, Copy, Pencil, Trash2 } from "lucide-react";
@@ -110,10 +112,12 @@ export default function ContentHistory() {
         <h1 id="depot-name">Depot</h1>
         <Link className="st-key" to="/generator"><Pencil /> New post</Link>
       </header>
+      <RevisionCounter drafts={drafts} history={history} setDrafts={setDrafts} />
       <div className="st-pair" role="group" aria-label="Stored work">
         <button aria-pressed={!isDraft} onClick={() => changeTab("history")}>History · {history.length}</button>
         <button aria-pressed={isDraft} onClick={() => changeTab("drafts")}>Drafts · {drafts.length}</button>
       </div>
+      {isDraft && <SwitchyardProof drafts={drafts} />}
       {!!items.length && (
         <div className="st-controls">
           <input type="search" aria-label="Search content" placeholder="Search content" value={search}

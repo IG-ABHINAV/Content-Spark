@@ -1,8 +1,9 @@
-import { title, dateLabel, itemKind, exportFile } from '../data/packing.js';
+import { packFreight } from '../data/freight.js';
+import FreightManifest from '../components/FreightManifest.jsx';
 import { stamp, parcel } from '../data/dispatch.js';
 import { useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Check, Copy, Database, Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { Copy, Database, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { readCollection, writeSaved } from '../data/records';
 import { requestDownload } from '../data/download';
@@ -43,7 +44,7 @@ export default function Export() {
   });
   const proof = useMemo(() => {
     if (!selection.length) return null;
-    try { return exportFile(selection.map(index => items[index]), format); }
+    try { return packFreight(items, selection, format); }
     catch { return null; }
   }, [items, selection, format]);
   const [stats, setStats] = useState(initialStats);
@@ -116,36 +117,7 @@ export default function Export() {
         </div>
       </fieldset>
 
-      <section className="rw-manifest" aria-label="Select content to export">
-        <div className="rw-row">
-          <h2>Contents</h2>
-          {items.length > 0 && <div className="rw-links">
-            <button type="button" onClick={() => changeSelection(items.map((_, i) => i))}>Select all</button>
-            <button type="button" onClick={() => changeSelection([])}>Clear selection</button>
-          </div>}
-        </div>
-        {!items.length ? (
-          <div className="rw-empty">
-            <p>No content available to export.</p>
-            <Link className="rw-button" to="/generator" state={state?.fromWalk ? { fromWalk: true } : null}>Create a brief <ArrowRight size={16} /></Link>
-          </div>
-        ) : (
-          <div className="rw-items">
-            {items.map((item, index) => (
-              <label className="rw-item" key={`${item.id}-${index}`}>
-                <input type="checkbox" checked={selection.includes(index)}
-                  onChange={event => changeSelection(event.target.checked
-                    ? [...selection, index] : selection.filter(i => i !== index))} />
-                <span>
-                  <strong dir="auto">{title(item)}</strong>
-                  <small>{item.platform || 'N/A'} · {dateLabel(item)} · {itemKind(item)} {item.type === 'schedule' && (item.scheduledDate + ' ' + item.scheduledTime)}</small>
-                </span>
-                {selection.includes(index) && <Check size={16} aria-hidden="true" />}
-              </label>
-            ))}
-          </div>
-        )}
-      </section>
+      <FreightManifest items={items} selection={selection} onChange={changeSelection} format={format} fromWalk={!!state?.fromWalk} />
       <section aria-label="Packing Bench" className="rw-manifest">
         <h2>Packing Bench</h2>
         {proof ? <>

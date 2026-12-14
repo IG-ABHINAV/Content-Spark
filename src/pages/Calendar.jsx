@@ -5,6 +5,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Check, Copy, Plus, Repeat, Save, Trash2, X } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import './Workstations.css';
+import { reservation, linkOf } from '../data/campaign.js';
+import CampaignBoard from '../components/CampaignBoard.jsx';
 
 // Calendar fields represent local dates, not UTC instants.
 function getDateString(date) {
@@ -36,7 +38,9 @@ function Options({ values }) {
   return values.map(value => <option key={value} value={value.toLowerCase()}>{value}</option>);
 }
 
-function ScheduleForm({ post, setPost, onSave, onCancel, message }) {
+function ScheduleForm({ post, posts, setPost, onSave, onCancel, message }) {
+  const check = post.status === 'scheduled' && post.scheduledDate && post.scheduledTime;
+  const conflict = check ? reservation(posts,post) : '';
   const bind = key => ({
     id: 'schedule-input-' + key,
     name: key,
@@ -82,6 +86,10 @@ function ScheduleForm({ post, setPost, onSave, onCancel, message }) {
           Scheduled Time *
           <input type="time" {...bind('scheduledTime')} required />
         </label>
+        {check && <p className="rw-wide rw-note" role="status">
+          {conflict || 'Slot available. Save to reserve this departure on this device.'}
+          {post.recurring && ' Only the listed departure is checked, not future repeats.'}
+        </p>}
         <label className="rw-wide">
           Hashtags (comma-separated)
           <input type="text" {...bind('hashtags')} placeholder="#hashtag1, #hashtag2" />
@@ -102,7 +110,7 @@ function ScheduleForm({ post, setPost, onSave, onCancel, message }) {
         </label>
         {message && <p role="alert" className="rw-wide">{message}</p>}
         <div className="rw-wide rw-actions">
-          <button type="submit" className="rw-button rw-primary"><Save size={16} />Schedule Post</button>
+          <button type="submit" disabled={!!conflict} className="rw-button rw-primary"><Save size={16} />Schedule Post</button>
           <button type="button" className="rw-button" onClick={onCancel}>Cancel</button>
         </div>
       </form>
@@ -146,7 +154,8 @@ function MonthBoard({ month, choose, selected, posts, move, today }) {
   );
 }
 
-function PostTicket({ post, onRemove, onToggle, setMessage }) {
+function PostTicket({ post, onRemove, onToggle, setMessage, showCampaign, active }) {
+  const link = linkOf(post);
   const published = post.status === 'published';
   const copy = async () => {
     try {
@@ -157,7 +166,7 @@ function PostTicket({ post, onRemove, onToggle, setMessage }) {
     }
   };
   return (
-    <article className="rw-post">
+    <article className="rw-post" aria-current={active ? 'true' : undefined}>
       <div className="rw-row">
         <strong dir="auto">{post.title}</strong>
         <span className="rw-stamp">{post.status}</span>
@@ -167,6 +176,9 @@ function PostTicket({ post, onRemove, onToggle, setMessage }) {
       {post.hashtags?.length > 0 && <small>{post.hashtags.join(' ')}</small>}
       {post.recurring && <small><Repeat size={13} aria-hidden="true" /> {post.recurringInterval}</small>}
       {post.notes && <small>Notes: {post.notes}</small>}
+      <button type="button" className="rw-button" onClick={showCampaign}>
+        {link ? link.name + ' · Episode ' + link.number : 'Connect to campaign'}
+      </button>
       <div className="rw-links">
         <button onClick={onToggle}><Check size={16} />Mark {published ? 'scheduled' : 'published'}</button>
         <button className="rw-icon" onClick={copy} aria-label={`Copy ${post.title}`}><Copy size={16} /></button>
@@ -179,8 +191,19 @@ function PostTicket({ post, onRemove, onToggle, setMessage }) {
 export default function Calendar() {
   const { colors } = useTheme();
   const { state } = useLocation();
-  const [schedule] = useState(() => initialSchedule(state?.railwaySchedule));
+  // A browser reload can retain the ticket's original router state. Do not
+  // reopen a spent scheduling form or allow it to mask the saved departure.
+  const [existing] = useState(() => {
+    const id = state?.railwaySchedule?.dispatchDraftId;
+    if (id == null) return null;
+    const plan = readCollection('scheduledPosts').value.find(p =>
+      p.status === 'scheduled' && p.dispatchDraftId === id);
+    if (!plan) return null;
+    return { id: plan.id, slot: initialSchedule({ date: plan.scheduledDate, time: plan.scheduledTime }) };
+  });
+  const [schedule] = useState(() => existing ? null : initialSchedule(state?.railwaySchedule));
   const [incoming] = useState(() => {
+    if (existing) return null;
     const draft = state?.railwaySchedule;
     if (typeof draft?.title !== 'string' || !draft.title.trim()) return null;
     return {
@@ -191,10 +214,12 @@ export default function Calendar() {
       hashtags: typeof draft.hashtags === 'string' ? draft.hashtags : '',
     };
   });
-  const [month, setMonth] = useState(() => schedule?.day ?? new Date());
+  const [month, setMonth] = useState(() => existing?.slot?.day ?? schedule?.day ?? new Date());
   const [showForm, setShowForm] = useState(Boolean(schedule || incoming));
-  const [selected, setSelected] = useState(schedule?.date ?? '');
+  const [selected, setSelected] = useState(existing?.slot?.date ?? schedule?.date ?? '');
   const [posts, setPosts] = useState([]);
+  const [campaign,setCampaign] = useState(false);
+  const [focusId,setFocusId] = useState(existing?.id ?? null);
   const [platform, setPlatform] = useState('all');
   const [status, setStatus] = useState('all');
   const [message, setMessage] = useState('');
@@ -218,7 +243,11 @@ export default function Calendar() {
   }, [showForm]);
 
   function persist(next, feedback) {
-    const fresh = readCollection('scheduledPosts').value;
+    const {value:fresh, damaged} = readCollection('scheduledPosts');
+    if (damaged) {
+      setMessage('Calendar needs recovery. Your original posts are unchanged.');
+      return false;
+    }
     if (JSON.stringify(posts) !== JSON.stringify(fresh)) {
       setPosts(fresh);
       setMessage('The calendar changed in another tab. Review it and try again.');
@@ -261,9 +290,8 @@ export default function Calendar() {
       if (active.plan && newPost.status === 'scheduled')
         return setMessage('Already scheduled. Use Switch departures at Signal Tower to change the time.');
     }
-    if (newPost.dispatchDraftId != null && posts.some(row => row.status === 'scheduled' &&
-      row.platform === newPost.platform && row.scheduledDate === slot.date && row.scheduledTime === slot.time))
-      return setMessage('This channel already has a departure in that slot.');
+    const conflict = reservation(posts,newPost);
+    if (conflict) return setMessage(conflict);
     const post = {
       id: `post-${Date.now()}`,
       ...newPost,
@@ -271,6 +299,8 @@ export default function Calendar() {
       createdAt: new Date().toISOString(),
     };
     if (!persist([...posts, post], 'Post saved to your local calendar.')) return;
+    setFocusId(post.id);
+    setCampaign(false);
     setMonth(slot.day);
     setSelected(slot.date);
     setStatus('all');
@@ -291,10 +321,37 @@ export default function Calendar() {
   const list = filtered.filter(p => !selected || p.scheduledDate === selected)
     .sort((a, b) => (a.scheduledDate + a.scheduledTime).localeCompare(b.scheduledDate + b.scheduledTime));
 
+  const focus = posts.find(p => p.id === focusId) ?? (campaign ? posts[0] : list[0]);
+  const fold = useRef(null);
+
+  function switchView(next, item = focus) {
+    if (item) {
+      setFocusId(item.id);
+      if (!next) {
+        setPlatform('all');
+        setStatus('all');
+        const slot = initialSchedule({date:item.scheduledDate,time:item.scheduledTime});
+        setSelected(slot?.date || '');
+        if (slot) setMonth(slot.day);
+      }
+    }
+    setMessage('');
+    setCampaign(next);
+    fold.current?.focus({preventScroll:true});
+    fold.current?.scrollIntoView?.({block:'nearest'});
+  }
+
+  function toggle(post) {
+    const change = { ...post, status:post.status === 'published' ? 'scheduled' : 'published' };
+    const reason = reservation(posts,change);
+    if (reason) return setMessage(reason);
+    persist(posts.map(p => p.id === post.id ? change : p), 'Local status updated.');
+  }
+
   return (
     <div className={`rail-work rail-schedule ${colors.background}`}>
       {showForm ? (
-        <ScheduleForm post={newPost} setPost={setNewPost} onSave={save} message={message}
+        <ScheduleForm posts={posts} post={newPost} setPost={setNewPost} onSave={save} message={message}
           onCancel={() => { setMessage(''); if (newPost.dispatchDraftId != null) setNewPost(emptyPost); close(); }} />
       ) : (
         <>
@@ -304,6 +361,14 @@ export default function Calendar() {
               <Plus size={17} aria-hidden="true" />Schedule New Post
             </button>
           </header>
+          <div className="rw-actions cb-tabs" tabIndex={-1} ref={fold} role="group" aria-label="Timetable view">
+            <button className="rw-button" type="button" aria-pressed={!campaign} onClick={() => campaign && switchView(false)}>Calendar</button>
+            <button className="rw-button" type="button" aria-pressed={campaign} onClick={() => !campaign && switchView(true, list.find(p => p.id === focusId) ?? list[0] ?? posts[0])}>Campaign</button>
+          </div>
+          {campaign ? <>
+            <p className="rw-note" role="status">{message}</p>
+            <CampaignBoard posts={posts} post={focus} pick={p => setFocusId(p.id)} persist={persist} />
+          </> : <>
           <MonthBoard month={month} selected={selected} posts={filtered} move={move}
             choose={day => setSelected(selected === day ? '' : day)}
             today={() => { setMonth(new Date()); setSelected(getDateString(new Date())); }} />
@@ -325,10 +390,11 @@ export default function Calendar() {
             ? 'No posts match these filters.' : 'No posts scheduled' + (selected ? ' for this date.' : '.')}</p>}
           {list.map(post => (
             <PostTicket key={post.id} post={post} setMessage={setMessage}
+              active={post.id === focusId} showCampaign={() => switchView(true,post)}
               onRemove={() => persist(posts.filter(p => p.id !== post.id), 'Post removed.')}
-              onToggle={() => persist(posts.map(p => p.id === post.id
-                ? { ...p, status: p.status === 'published' ? 'scheduled' : 'published' } : p), 'Local status updated.')} />
+              onToggle={() => toggle(post)} />
           ))}
+          </>}
           <p className="rw-note">
             {statuses.map(name => `${name}: ${posts.filter(p => p.status === name.toLowerCase()).length}`).join(' · ')}
             {' · '}Recurring: {posts.filter(p => p.recurring).length}

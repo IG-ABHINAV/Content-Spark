@@ -1,3 +1,5 @@
+import SwitchyardProof from '../components/SwitchyardProof';
+import { DraftScale } from '../components/FreightManifest.jsx';
 import { board, ticket } from '../data/dispatch.js';
 import { readList, writeSaved } from '../data/records';
 import { requestDownload } from '../data/download';
@@ -487,6 +489,7 @@ export default function Generator() {
               style={{ width: '100%', border: '1px solid currentColor', borderRadius: 8, padding: 10, fontSize: '1rem' }}
               placeholder="Write your post locally. This text stays on this device."
               onChange={e => { setCopy(e.target.value); setSaved(false); }} />
+            <DraftScale text={copy.trim() || post?.description || ''} platform={input.platform} />
             <div className="sg-fields">
               <SelectField name="platform" label="Platform" value={input.platform} onChange={change} />
               <SelectField name="tone" label="Tone" value={input.tone} onChange={change} />
@@ -537,6 +540,11 @@ export default function Generator() {
             : <ExampleTickets example={example} onOpen={openSample} />}
         </section>
       </div>
+      <SwitchyardProof current={{
+        ...input, description: copy.trim() || post?.description || '',
+        titles: post?.titles || (input.topic === incoming?.topic ? prior.titles : []),
+        hashtags: post?.hashtags || prior.hashtags,
+      }} />
     </div>
   );
 }

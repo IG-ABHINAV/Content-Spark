@@ -1,0 +1,22 @@
+.rail-work .cb-tabs{margin-block:.7rem}
+.rail-work .cb-tabs button{flex:1}
+.cb-tabs .rw-button[aria-pressed=true],.cb-coupled button[aria-pressed=true]{
+  box-shadow:inset 0 0 0 2px var(--cs-ember);font-weight:800;
+}
+.rail-work .rw-post[aria-current=true]{outline:2px solid var(--cs-ember);outline-offset:2px}
+.cb-box{min-width:0;margin:.8rem 0;padding:.78rem;border-radius:.65rem;border:1px solid var(--cs-line);color:var(--cs-ink);background:var(--cs-card);text-shadow:none}
+.cb-box summary{cursor:pointer;padding:.65rem .15rem;min-height:48px;font-weight:700}
+.cb-box li+li{border-top:1px dashed var(--cs-line)}
+.cb-box ul li{padding-block:.5rem}
+.cb .rw-fields{align-items:end}
+.cb-box :disabled{opacity:.62;cursor:not-allowed}
+.cb-box small{font:500 .76rem/1.35 var(--rw-mono);display:block}
+.cb-coupled ol{margin-top:.6rem;list-style:none;padding:0;max-height:min(40dvh,21rem);overflow:auto;overscroll-behavior:contain}
+.cb-coupled li button{width:100%;text-align:left;justify-content:start;gap:.7rem;border-radius:.5rem;padding:.5rem}
+.cb-coupled li button b{font:700 .84rem var(--rw-mono);padding:.4rem;background:var(--cs-subtle);border-radius:.2rem}
+.cb-coupled li button span{min-width:0}
+.cb-stage{background:#2c211c;color:#fff4da;border-color:#f3bf7d}
+.cb-stage p{white-space:pre-wrap;margin-block:.6rem}
+.cb-stage h2{font:500 1.3rem/1.2 Georgia,serif;margin-block:.5rem}
+.rail-work :is(.cb,.cb-tabs) :is(button,select,summary){touch-action:manipulation;min-height:48px}
+.rail-work .cb summary:focus-visible{outline:2px solid var(--cs-ember)}

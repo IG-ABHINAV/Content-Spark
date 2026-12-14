@@ -1,0 +1,13 @@
+.station-tool .rc-counter{border-block:1px solid var(--line);padding-block:.2rem}
+.station-tool .rc-counter summary{align-content:center;line-height:1.35;color:var(--go);font-weight:750}
+.station-tool .rc-counter :is(summary,button,select,input:not([type=checkbox]),a){touch-action:manipulation;min-height:48px}
+.station-tool .rc-counter :is(textarea,input,select){font-size:16px;width:100%;max-width:100%}
+.station-tool .rc-counter [type=file]{padding:6px;white-space:normal;overflow:hidden}
+.station-tool .rc-counter [type=file]::file-selector-button{min-height:44px;padding-inline:.5rem;border-radius:.35rem;border:1px solid var(--line);background:var(--paper);color:var(--go);font-weight:700}
+.station-tool .rc-counter .rc-tools{display:grid;gap:.42rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.75rem),1fr))}
+.station-tool .rc-counter .rc-tools button{padding-inline:.45rem;line-height:1.26}
+.station-tool .rc-counter .rc-tag{display:grid;gap:.45rem;padding:.65rem .15rem;border-block-start:1px dashed var(--line)}
+.station-tool .rc-counter .rc-list{max-height:min(17rem,46dvh);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:.25rem}
+.station-tool .rc-counter .rc-pick{display:flex;align-items:center;gap:.75rem;min-height:48px;cursor:pointer;touch-action:manipulation}
+.station-tool .rc-counter .rc-pick input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--go);box-shadow:none}
+.station-tool .rc-counter p:empty{display:none}
