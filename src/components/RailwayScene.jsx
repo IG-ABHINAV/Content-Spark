@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { Link, useLocation } from 'react-router-dom';
+import { nextRailTree, railChoice, tracksidePilot } from './railTree';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import RailwayFallback from './RailwayFallback';
 import './railway-scene.css';
@@ -17,7 +19,7 @@ const clamp = THREE.MathUtils.clamp;
 const smooth = (x) => THREE.MathUtils.smoothstep(x, 0, 1);
 
 // Local, seeded details: the same table, stones and trees on every visit.
-function makeSet(scene) {
+function makeSet(scene, pilot) {
   let seed = 42;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const assets = new Set();
@@ -230,6 +232,7 @@ function makeSet(scene) {
   facade();
 
   const foreground = group(scene);
+  let specimen;
   const tree = (x, z, size) => {
     const g = group(z > 3 ? foreground : terrain, x, 0, z);
     g.scale.setScalar(size);
@@ -244,11 +247,19 @@ function makeSet(scene) {
         Math.sin(a) * r, s, s * 1.15, s, pebble);
       leaf.rotation.set(random() * 2, a, random());
     }
+    return g;
   };
   [[-14.6, 13], [-13.3, 11], [-2, 6.15], [6, 17.4], [13.8, 11.4],
     [14.25, -7], [4.6, -13], [1, -12.8], [16, 0], [-0.3, 18.5]].forEach(([x, z]) => {
     shadow(z > 3 ? foreground : terrain, x, z, 5.2, 3.7, 0.43);
-    tree(x, z, 0.9 + random() * 0.4);
+    const center = tree(x, z, 0.9 + random() * 0.4);
+    // Keep exactly one centre editable. Build the original first so the seed,
+    // neighboring crowns and the contact shadow never change.
+    if (pilot && x === -0.3 && z === 18.5) {
+      specimen = center;
+      specimen.removeFromParent();
+      batch(specimen);
+    }
     tree(x - 1.22, z + 0.48, 0.62 + random() * 0.38);
     tree(x + 1.14, z - 0.11, 0.54 + random() * 0.87);
   });
@@ -278,6 +289,7 @@ function makeSet(scene) {
   });
   batch(terrain);
   batch(foreground);
+  if (specimen) foreground.add(specimen);
 
   const houses = branches.map((name, i) => {
     const house = group(scene, [-8.85, 0.77, 12.78][i], 0, [11.9, 2.88, 13.84][i]);
@@ -498,6 +510,7 @@ function makeSet(scene) {
     cars,
     houses,
     foreground,
+    specimen,
     lamps,
     place(distance) {
       cars.forEach(({ car, wheels }, index) => {
@@ -512,7 +525,7 @@ function makeSet(scene) {
   };
 }
 
-function mount(canvas, buttons, initial, ready) {
+function mount(canvas, buttons, initial, ready, treeLink, reportTree) {
   const context = canvas.getContext('webgl2', { antialias: true, powerPreference: 'low-power' });
   if (!context) return null;
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
@@ -531,7 +544,7 @@ function mount(canvas, buttons, initial, ready) {
   key.shadow.normalBias = 0.025;
   key.shadow.bias = -0.0003;
   scene.add(key, new THREE.HemisphereLight('#fffdf9', '#e3c9ae', 1.85));
-  const set = makeSet(scene);
+  const set = makeSet(scene, initial.tree);
   let props = initial;
   let width, height, frame, last = 0;
   let travel = clamp(initial.progress, 0, 1);
@@ -541,6 +554,10 @@ function mount(canvas, buttons, initial, ready) {
   let focus = initial.focusStop == null ? 0 : 1;
   let wasReady = false;
   const request = () => { if (!frame) frame = requestAnimationFrame(draw); };
+  const pilot = set.specimen && tracksidePilot(set.specimen, request, state => {
+    canvas.dataset.railTree = state;
+    reportTree(state);
+  });
   function draw(time) {
     frame = 0;
     if (!width || !height || context.isContextLost()) return;
@@ -640,6 +657,19 @@ function mount(canvas, buttons, initial, ready) {
     });
     renderer.render(scene, camera);
     if (!wasReady) { wasReady = true; ready(true); }
+    if (pilot && focusStop == null && focus === 0) {
+      const p = set.specimen.position.clone();
+      p.y = 1.1;
+      p.project(camera);
+      if (treeLink.current) {
+        const link = treeLink.current;
+        link.style.left = (1 + p.x) * 50 + '%';
+        link.style.top = (1 - p.y) * 50 + '%';
+        link.style.width = 1.36 * width / span + 'px';
+        link.style.height = 2.16 * width / span + 'px';
+      }
+      pilot.select(props.tree);
+    }
     if (focus !== target || travel !== progress || orbit !== requestedOrbit) request();
   }
   function resize() {
@@ -662,6 +692,7 @@ function mount(canvas, buttons, initial, ready) {
       cancelAnimationFrame(frame);
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', request);
+      pilot?.dispose();
       key.shadow.dispose();
       set.dispose();
       renderer.dispose();
@@ -675,23 +706,36 @@ export default function RailwayScene({
   const canvas = useRef(null);
   const buttons = useRef([]);
   const engine = useRef(null);
-  const initial = useRef({ progress, activeStop, focusStop, orbit, reducedMotion });
+  const treeLink = useRef(null);
+  const { pathname, search, hash } = useLocation();
+  const tree = railChoice(pathname, search, navigator);
+  const [treeState, reportTree] = useState('off');
+  const initial = useRef({ progress, activeStop, focusStop, orbit, reducedMotion, tree });
   const [ready, setReady] = useState(false);
   useEffect(() => {
     try {
-      engine.current = mount(canvas.current, buttons.current, initial.current, setReady);
+      engine.current = mount(canvas.current, buttons.current, initial.current, setReady, treeLink, reportTree);
     } catch {
       setReady(false);
     }
     return () => engine.current?.dispose();
   }, []);
   useEffect(() => {
-    engine.current?.update({ progress, activeStop, focusStop, orbit, reducedMotion });
-  }, [progress, activeStop, focusStop, orbit, reducedMotion]);
+    engine.current?.update({ progress, activeStop, focusStop, orbit, reducedMotion, tree });
+  }, [progress, activeStop, focusStop, orbit, reducedMotion, tree]);
   return (
     <div className="rail-model">
       {!ready && <RailwayFallback {...{ progress, activeStop, focusStop, orbit, reducedMotion, onSelectStop, onSelectBranch }} />}
       <canvas ref={canvas} style={{ visibility: ready ? 'visible' : 'hidden' }} aria-hidden="true" />
+      {tree && focusStop == null && (
+        <Link ref={treeLink} hidden={!ready} replace className="rail-model__hit rail-model__branch rail-model__specimen"
+          to={{ pathname, search: nextRailTree(search, tree), hash }}
+          aria-label={'Trackside tree: ' + (treeState === 'off' ? 'original' : treeState) +
+            '. ' + ({ off: 'Show spruce', spruce: 'Show pine', pine: 'Restore original' })[tree]}
+          title="Compare trackside trees" data-credits="/rail/rail-tree-license.txt">
+          <span aria-hidden="true">↻</span>
+        </Link>
+      )}
       {labels.map((label, i) => (
         <button key={label} ref={(node) => { buttons.current[i] = node; }} type="button"
           className="rail-model__hit" hidden={!ready || focusStop != null}

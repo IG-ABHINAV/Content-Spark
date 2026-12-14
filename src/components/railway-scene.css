@@ -20,3 +20,27 @@
 }
 .rail-model__hit:hover { box-shadow: inset 0 0 0 2px #fffcf399; }
 .rail-model__branch { transform: translate(-50%, -50%); min-width: 42px; }
+
+.rail-model__specimen {
+  min-width: 44px;
+  min-height: 44px;
+  text-decoration: none;
+  left: -100%;
+}
+.rail-model__specimen > span {
+  position: absolute;
+  bottom: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #305344;
+  color: #fff6df;
+  border: 1px solid #fff6df;
+  box-shadow: 0 2px 3px #38281730;
+  font: 17px/1 sans-serif;
+}
+.rail-model__specimen:hover > span,
+.rail-model__specimen:focus-visible > span { background: #9b2c0e; }
