@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { loadLight, enamel, flutedShades } from './finish'
+import { verticesPerSpan, spanBounds, spanFrustum } from './spans'
 import { budget } from './craft'
 import { conductor } from './conductor'
 import { garden } from './garden'
@@ -41,6 +42,9 @@ export function software(canvas, world, wake) {
   // curved handrails and arches must retain their silhouettes. Allocate
   // lazily per visible cell. Actors and plants have their own transforms.
   const planes = new WeakMap()
+  const spans = new WeakMap()
+  const frustum = spanFrustum()
+  const metrics = { submitted:0, rejected:0 }
   function facePlanes(group, pos) {
     if (group.actor || group.img) return null
     if (planes.has(group)) return planes.get(group)
@@ -70,6 +74,13 @@ export function software(canvas, world, wake) {
     const { color, normal } = group.geometry.attributes
     const out = new Uint32Array(color.count / 3)
     for (let i = 0; i < color.count; i += 3) {
+      // The baked pass has constant vertex colour across many adjacent
+      // primitives. Avoid converting the same linear colour repeatedly.
+      const j=i*3, a=color.array
+      if (lighting && !group.actor && j && a[j]===a[j-9] && a[j+1]===a[j-8] && a[j+2]===a[j-7]) {
+        out[i/3]=out[i/3-1]
+        continue
+      }
       const n = axis.fromBufferAttribute(normal, i)
       const k = lighting && !group.actor ? 1 : .47 + .17*n.y + Math.max(0,n.dot(sun)) * .64
       const c = rgb.fromBufferAttribute(color, i).multiplyScalar(k).getHex()
@@ -164,6 +175,7 @@ export function software(canvas, world, wake) {
       const tint=0xff000000|(253-172*up)|((221-101*up)<<8)|((179-16*up)<<16)
       pixels.fill(tint,y*width,(y+1)*width)
     }
+    metrics.submitted=metrics.rejected=0
     const eye=camera.position
     const left=width*.5/focal, top=height*.5/focal
     for (const group of groups) {
@@ -172,43 +184,60 @@ export function software(canvas, world, wake) {
       const pos = group.geometry.attributes.position.array
       const uv = group.geometry.attributes.uv.array
       const lightUV = group.geometry.attributes.lighting?.array
-      const inks = group.inks || cache.get(group) || tint(group)
-      const faces=facePlanes(group,pos)
-      for (let i = 0, k = 0, q = 0; i < pos.length; i += 9, k += 6,q+=3) {
-        if(faces && faces[q]*(eye.x-pos[i])+faces[q+1]*(eye.y-pos[i+1])+faces[q+2]*(eye.z-pos[i+2]) < -1e-8) continue
-        for (let j = 0, a = i, b = k; j < 21; j += 7, a += 3, b += 2) {
-          const x = pos[a], y = pos[a + 1], z = pos[a + 2]
-          input[j] = x * e[0] + y * e[4] + z * e[8] + e[12]
-          input[j + 1] = x * e[1] + y * e[5] + z * e[9] + e[13]
-          input[j + 2] = -(x * e[2] + y * e[6] + z * e[10] + e[14])
-          input[j + 3] = uv[b]
-          input[j + 4] = uv[b + 1]
-          if(lightUV){ input[j+5]=lightUV[b];input[j+6]=lightUV[b+1] }
+      let inks = group.inks || cache.get(group)
+      let faces = planes.get(group)
+      let boxes = null
+      if (!group.actor && !group.img) {
+        if (!spans.has(group)) spans.set(group,spanBounds(pos))
+        boxes=spans.get(group)
+        if (boxes) frustum.set(e,left,top)
+      }
+      const stride = boxes ? 3 * verticesPerSpan : pos.length
+      for(let start=0, cell=0;start<pos.length;start+=stride,cell+=6) {
+        const stop=Math.min(pos.length,start+stride)
+        if (boxes && frustum.outside(boxes,cell)) {
+          metrics.rejected+=(stop-start)/9
+          continue
         }
-        if (input[2] <= .045 && input[9] <= .045 && input[16] <= .045) continue
-        // Frustum tests on entire cells are conservative near the aisle.
-        // Skip a triangle only if all vertices lie outside the same plane.
-        if ((input[0]<-left*input[2]&&input[7]<-left*input[9]&&input[14]<-left*input[16]) ||
-            (input[0]>left*input[2]&&input[7]>left*input[9]&&input[14]>left*input[16]) ||
-            (input[1]<-top*input[2]&&input[8]<-top*input[9]&&input[15]<-top*input[16]) ||
-            (input[1]>top*input[2]&&input[8]>top*input[9]&&input[15]>top*input[16])) continue
-        let n = 21
-        if (input[2] > .045 && input[9] > .045 && input[16] > .045) clipped.set(input)
-        else n = clip()
-        for (let j = 0; j < n; j += 7) {
-          const iz = 1 / clipped[j + 2]
-          clipped[j] = width * .5 + focal * clipped[j] * iz
-          clipped[j + 1] = height * .5 - focal * clipped[j + 1] * iz
-          clipped[j + 2] = iz
+        metrics.submitted+=(stop-start)/9
+        if(!inks) inks=tint(group)
+        if(faces===undefined) faces=facePlanes(group,pos)
+        for (let i=start, k=start/3*2, q=start/3; i<stop; i+=9,k+=6,q+=3) {
+          if(faces && faces[q]*(eye.x-pos[i])+faces[q+1]*(eye.y-pos[i+1])+faces[q+2]*(eye.z-pos[i+2]) < -1e-8) continue
+          for (let j = 0, a = i, b = k; j < 21; j += 7, a += 3, b += 2) {
+            const x = pos[a], y = pos[a + 1], z = pos[a + 2]
+            input[j] = x * e[0] + y * e[4] + z * e[8] + e[12]
+            input[j + 1] = x * e[1] + y * e[5] + z * e[9] + e[13]
+            input[j + 2] = -(x * e[2] + y * e[6] + z * e[10] + e[14])
+            input[j + 3] = uv[b]
+            input[j + 4] = uv[b + 1]
+            if(lightUV){ input[j+5]=lightUV[b];input[j+6]=lightUV[b+1] }
+          }
+          if (input[2] <= .045 && input[9] <= .045 && input[16] <= .045) continue
+          // Frustum tests on entire cells are conservative near the aisle.
+          // Skip a triangle only if all vertices lie outside the same plane.
+          if ((input[0]<-left*input[2]&&input[7]<-left*input[9]&&input[14]<-left*input[16]) ||
+              (input[0]>left*input[2]&&input[7]>left*input[9]&&input[14]>left*input[16]) ||
+              (input[1]<-top*input[2]&&input[8]<-top*input[9]&&input[15]<-top*input[16]) ||
+              (input[1]>top*input[2]&&input[8]>top*input[9]&&input[15]>top*input[16])) continue
+          let n = 21
+          if (input[2] > .045 && input[9] > .045 && input[16] > .045) clipped.set(input)
+          else n = clip()
+          for (let j = 0; j < n; j += 7) {
+            const iz = 1 / clipped[j + 2]
+            clipped[j] = width * .5 + focal * clipped[j] * iz
+            clipped[j + 1] = height * .5 - focal * clipped[j + 1] * iz
+            clipped[j + 2] = iz
+          }
+          const ink = inks[i / 9], label = uv[k] !== uv[k + 2] || uv[k] !== uv[k + 4]
+          if (n >= 21) triangle(0, 7, 14, ink, label, lighting && lightUV, group.img)
+          if (n === 28) triangle(0, 14, 21, ink, label, lighting && lightUV, group.img)
         }
-        const ink = inks[i / 9], label = uv[k] !== uv[k + 2] || uv[k] !== uv[k + 4]
-        if (n >= 21) triangle(0, 7, 14, ink, label, lighting && lightUV, group.img)
-        if (n === 28) triangle(0, 14, 21, ink, label, lighting && lightUV, group.img)
       }
     }
     ctx.putImageData(frame, 0, 0)
   }
-  return { draw, resize, gpu: false, dispose: () => { cancel();human.dispose();flora.dispose();cache.clear();lighting=null } }
+  return { draw, resize, metrics, gpu: false, dispose: () => { cancel();human.dispose();flora.dispose();cache.clear();lighting=null } }
 }
 
 export function createPainter(canvas, world, wake) {

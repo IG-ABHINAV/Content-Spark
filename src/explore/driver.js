@@ -2,6 +2,7 @@ import * as T from 'three'
 import { currentStop, blocked, destination, start, walk } from './layout'
 import { doorController, doorVisible } from './doors'
 import { makeLens } from './lens'
+import { initialRatio } from './craft'
 import { makeWorld } from './world'
 import { createPainter } from './painter'
 
@@ -12,6 +13,7 @@ const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'K
 export function drive(canvas, compass, output, callbacks) {
   const world = makeWorld()
   const painter = createPainter(canvas, world, wake)
+  const local = world.groups.find(g => g.actor === 'local')
   const camera = new T.PerspectiveCamera(67, 1, .045, 99)
   const volume = new T.Frustum()
   const clip = new T.Matrix4()
@@ -53,7 +55,7 @@ export function drive(canvas, compass, output, callbacks) {
     viewWidth = canvas.clientWidth
     viewHeight = canvas.clientHeight
     if (!viewWidth || !viewHeight) return
-    maxRatio = Math.min(devicePixelRatio || 1, 1.65, Math.sqrt(1960000 / (viewWidth * viewHeight)))
+    maxRatio = initialRatio(viewWidth, viewHeight, devicePixelRatio || 1, painter.gpu && canvas.dataset.tier === 'light')
     motionBudget = 0
     late = 0
     ratio = maxRatio
@@ -177,7 +179,7 @@ export function drive(canvas, compass, output, callbacks) {
     // When standing still the only movement is the local train to the north.
     if (lens.moving) dirty = true
     const idle = !doors.moving && !motionBudget && !dirty && !held.size && !look && !step && !stick.x && !stick.y
-    const trainVisible = !reduced && world.groups.some(g => g.actor === 'local' && g.visible)
+    const trainVisible = !reduced && local.visible
     if (idle && (reduced || now - lastIdle < (trainVisible || (third && painter.gpu) ? (painter.gpu ? 41 : 101) : 295))) {
       if (!reduced) frame = requestAnimationFrame(tick)
       return
@@ -185,7 +187,19 @@ export function drive(canvas, compass, output, callbacks) {
     const dt = limit(elapsed / 1000, 0, .084)
     last = now
     if (!reduced) sim += Math.min(elapsed, 340) / 1000
-    if (idle) lastIdle = now
+    if (idle) {
+      lastIdle = now
+      // Only the local train moves in a settled first-person shot. Test
+      // that one box against the last camera rather than re-test every
+      // carriage, prop, light and marker while it is still out of shot.
+      if (!trainVisible && !(third && painter.gpu)) {
+        local.matrix.makeTranslation((sim * 6.51 + 44) % 116 - 51, 0, -20.5)
+        if (!volume.intersectsBox(box.copy(local.bounds).applyMatrix4(local.matrix))) {
+          frame = requestAnimationFrame(tick)
+          return
+        }
+      }
+    }
     move(dt)
     if (!painter.gpu) {
       // The software renderer has a separate 390k-pixel ceiling. A DPR
@@ -212,7 +226,6 @@ export function drive(canvas, compass, output, callbacks) {
     }
     placeCamera(dt)
     report()
-    const local = world.groups.find(g => g.actor === 'local')
     if (dirty || trainVisible || local.visible || (third && rig.arm && painter.gpu)) painter.draw(camera, world.groups,rig)
     dirty = false
     frame = requestAnimationFrame(tick)

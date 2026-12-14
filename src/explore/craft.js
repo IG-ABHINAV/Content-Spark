@@ -44,3 +44,9 @@ export function qualityLevel(tier, distance, diameter, ratio) {
   if (distance > 1.45 || diameter < 135 || ratio < .85) return 'low'
   return tier > 1 && diameter > 250 && ratio >= 1 ? 'high' : 'standard'
 }
+
+// Bound the initial back buffer before the frame governor has measurements.
+// Balanced/fine GPUs retain the full quality ceiling; CSS and touch sizes do not change.
+export function initialRatio(width, height, dpr, light) {
+  return Math.min(dpr, light ? 1.25 : 1.65, Math.sqrt((light ? 900000 : 1960000)/(width*height)))
+}

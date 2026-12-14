@@ -9,8 +9,13 @@ export function loadLight(world, receive) {
   const photo = new Image()
   photo.decoding = 'async'
   photo.onload = () => { if(photo.width===2048 && photo.height===2048) receive(photo) }
-  photo.src = '/rail/amber.jpg?v=' + bakeId
-  return () => { photo.onload = null }
+  const original = '/rail/amber.jpg?v=' + bakeId
+  const lite = globalThis.navigator?.connection?.saveData || (globalThis.navigator?.deviceMemory || 8) <= 3
+  // Both atlases share exact dimensions and chart UVs. The full JPEG stays
+  // the default and also serves as a fallback for missing WebP decoders.
+  if (lite) photo.onerror = () => { photo.onerror = null; photo.src = original }
+  photo.src = lite ? '/rail/amber-lite.webp?v=' + bakeId : original
+  return () => { photo.onload = photo.onerror = null }
 }
 
 export function enamel(map, cloth, tier, moving=false) {
