@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { title, dateLabel, itemKind, exportFile } from '../data/packing.js';
+import { stamp, parcel } from '../data/dispatch.js';
+import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Check, Copy, Database, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
@@ -12,63 +14,17 @@ const formats = [
   { id: 'txt', name: 'Plain Text', hint: 'Plain text', icon: FileText },
 ];
 
-function csvField(value) {
-  // Keep user text inside a single, non-formula cell.
-  const text = String(value);
-  const prefix = /^\s*[=+@-]/.test(text) ? "'" : '';
-  return `"${prefix}${text.replace(/"/g, '""')}"`;
-}
-
 function readManifest() {
   const history = readCollection('contentHistory');
   const drafts = readCollection('savedDrafts');
   const count = readCollection('exportStats');
+  const calendar = readCollection('scheduledPosts');
   return {
-    items: [...history.value, ...drafts.value.map(item => ({ ...item, type: 'draft' }))],
+    items: [...history.value, ...drafts.value.map(item => ({ ...item, type: 'draft' })),
+      ...calendar.value.filter(item => item.status === 'scheduled').map(parcel)],
     stats: count.value ?? { totalExports: 0, lastExport: null },
-    warning: history.damaged || drafts.damaged || count.damaged,
+    warning: history.damaged || drafts.damaged || count.damaged || calendar.damaged,
   };
-}
-
-const title = item => item.topic || item.title || item.titles?.[0] || 'Untitled';
-function dateLabel(item, time = false) {
-  const date = item.createdAt || item.savedAt;
-  if (!date) return 'No date';
-  return time ? new Date(date).toLocaleString() : new Date(date).toLocaleDateString();
-}
-
-function exportFile(data, format) {
-  if (format === 'csv') {
-    const headers = ['Topic', 'Platform', 'Tone', 'Description', 'Hashtags', 'Created', 'Type'];
-    const rows = data.map(item => [
-      title(item), item.platform || '', item.tone || '', item.description || item.content || '',
-      item.hashtags?.join('; ') || '', dateLabel(item),
-      item.type === 'draft' ? 'Draft' : 'Generated',
-    ]);
-    return { content: [headers, ...rows].map(row => row.map(csvField).join(',')).join('\n'), mime: 'text/csv' };
-  }
-  if (format === 'txt') {
-    const content = data.map(item =>
-      `TOPIC: ${title(item)}
-PLATFORM: ${item.platform || 'N/A'}
-TONE: ${item.tone || 'N/A'}
-TYPE: ${item.type === 'draft' ? 'Draft' : 'Generated'}
-
-DESCRIPTION:
-${item.description || item.content || 'N/A'}
-
-HASHTAGS:
-${item.hashtags?.join(' ') || 'N/A'}
-
-CREATED: ${dateLabel(item, true)}
-
-${'='.repeat(50)}
-
-`
-    ).join('');
-    return { content, mime: 'text/plain' };
-  }
-  return { content: JSON.stringify(data, null, 2), mime: 'application/json' };
 }
 
 export default function Export() {
@@ -78,7 +34,18 @@ export default function Export() {
     formats.find(item => item.id === state?.railwayExport?.format)?.id ?? 'json'
   );
   const [{ items, stats: initialStats, warning }] = useState(readManifest);
-  const [selection, setSelection] = useState([]);
+  const [selection, setSelection] = useState(() => {
+    const request = state?.railwayExport;
+    const index = items.findIndex(row =>
+      (row.type === 'schedule' && row.id === request?.planId) ||
+      (row.type === 'draft' && row.id === request?.draftId));
+    return index < 0 ? [] : [index];
+  });
+  const proof = useMemo(() => {
+    if (!selection.length) return null;
+    try { return exportFile(selection.map(index => items[index]), format); }
+    catch { return null; }
+  }, [items, selection, format]);
   const [stats, setStats] = useState(initialStats);
   const [message, setMessage] = useState('');
   const [manual, setManual] = useState('');
@@ -92,16 +59,15 @@ export default function Export() {
   async function output(copy) {
     if (!selection.length) return;
     setManual('');
-    let file;
-    try {
-      file = exportFile(selection.map(index => items[index]), format);
-    } catch {
+    const file = proof;
+    if (!file) {
       setMessage('Could not prepare the file. Try a different format.');
       return;
     }
     if (copy) {
       try {
         await navigator.clipboard.writeText(file.content);
+        stamp(selection.map(index => items[index]), format, 'copied');
         setMessage('Copied to clipboard.');
       } catch {
         setManual(file.content);
@@ -114,6 +80,7 @@ export default function Export() {
       setMessage('Download unavailable. Copy the text below instead.');
       return;
     }
+    stamp(selection.map(index => items[index]), format, 'requested');
     const next = { totalExports: stats.totalExports + 1, lastExport: new Date().toISOString() };
     setStats(next);
     try {
@@ -171,13 +138,21 @@ export default function Export() {
                     ? [...selection, index] : selection.filter(i => i !== index))} />
                 <span>
                   <strong dir="auto">{title(item)}</strong>
-                  <small>{item.platform || 'N/A'} · {dateLabel(item)} · {item.type === 'draft' ? 'Draft' : 'Generated'}</small>
+                  <small>{item.platform || 'N/A'} · {dateLabel(item)} · {itemKind(item)} {item.type === 'schedule' && (item.scheduledDate + ' ' + item.scheduledTime)}</small>
                 </span>
                 {selection.includes(index) && <Check size={16} aria-hidden="true" />}
               </label>
             ))}
           </div>
         )}
+      </section>
+      <section aria-label="Packing Bench" className="rw-manifest">
+        <h2>Packing Bench</h2>
+        {proof ? <>
+          <p className="rw-note">{format.toUpperCase()} · {new Blob([proof.content]).size.toLocaleString()} bytes · Exact file preview</p>
+          <textarea readOnly rows={6} dir="auto" spellCheck={false} aria-label="Packed file preview"
+            value={proof.content} style={{ width:'100%', fontFamily:'var(--rw-mono)', fontSize:'.85rem' }} />
+        </> : <p className="rw-note">{selection.length ? 'Try another format.' : 'Select a post above to inspect its file before export.'}</p>}
       </section>
       <button type="button" className="rw-button rw-primary rw-download" disabled={!selection.length} onClick={() => output(false)}>
         <Download size={17} /> Export {selection.length} selected {selection.length === 1 ? 'item' : 'items'}

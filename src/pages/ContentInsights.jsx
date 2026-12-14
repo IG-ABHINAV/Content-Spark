@@ -1,3 +1,4 @@
+import SignalDesk from '../components/SignalDesk';
 import { readCollection } from '../data/records';
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -116,6 +117,7 @@ export default function ContentInsights() {
           </div>
         </div>}
       </>
+      <SignalDesk posts={report.calendar} refresh={() => setReport(readReport())} />
       <div className="st-links st-line">
         <Link to="/history">Open Depot</Link><Link to="/calendar">Calendar</Link><Link to="/suggestions">Idea Office</Link>
       </div>

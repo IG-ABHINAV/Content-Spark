@@ -1,3 +1,4 @@
+import TemplateProof from '../components/TemplateProof';
 import { readList as load, writeSaved } from '../data/records';
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -215,6 +216,7 @@ export default function Templates() {
                 <p className="st-prose" dir="auto">{item.template.description}</p>
                 <p className="st-tag">{item.template.hashtags?.join(" ")}</p>
               </details>
+              <TemplateProof item={item} />
               <div className="st-line">
                 {removing === item.id ? <>
                   <p className="st-small">Remove template?</p>

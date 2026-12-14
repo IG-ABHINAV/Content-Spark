@@ -1,3 +1,4 @@
+import { refreshTicket, ticket } from '../data/dispatch.js';
 import { readCollection, writeSaved } from '../data/records';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -71,7 +72,7 @@ function ScheduleForm({ post, setPost, onSave, onCancel, message }) {
         </label>
         <label>
           Status
-          <select {...bind('status')}><Options values={statuses} /></select>
+          <select {...bind('status')} disabled={post.dispatchDraftId != null}><Options values={statuses} /></select>
         </label>
         <label>
           Scheduled Date *
@@ -184,6 +185,7 @@ export default function Calendar() {
     if (typeof draft?.title !== 'string' || !draft.title.trim()) return null;
     return {
       title: draft.title,
+      dispatchDraftId: draft.dispatchDraftId,
       content: typeof draft.content === 'string' ? draft.content : '',
       platform: platforms.some(name => name.toLowerCase() === draft.platform) ? draft.platform : 'instagram',
       hashtags: typeof draft.hashtags === 'string' ? draft.hashtags : '',
@@ -216,9 +218,16 @@ export default function Calendar() {
   }, [showForm]);
 
   function persist(next, feedback) {
+    const fresh = readCollection('scheduledPosts').value;
+    if (JSON.stringify(posts) !== JSON.stringify(fresh)) {
+      setPosts(fresh);
+      setMessage('The calendar changed in another tab. Review it and try again.');
+      return false;
+    }
     try {
       writeSaved('scheduledPosts', next);
       setPosts(next);
+      refreshTicket();
       setMessage(feedback);
       return true;
     } catch {
@@ -228,7 +237,7 @@ export default function Calendar() {
   }
 
   function open() {
-    setNewPost({ ...newPost, scheduledDate: selected || newPost.scheduledDate });
+    setNewPost({ ...newPost, dispatchDraftId: undefined, scheduledDate: selected || newPost.scheduledDate });
     setMessage('');
     setShowForm(true);
   }
@@ -245,6 +254,16 @@ export default function Calendar() {
       setMessage('Please fill in all required fields.');
       return;
     }
+    if (newPost.dispatchDraftId != null) {
+      const active = ticket();
+      if (newPost.dispatchDraftId !== active?.draft?.id)
+        return setMessage('The active ticket changed. Reopen it before scheduling.');
+      if (active.plan && newPost.status === 'scheduled')
+        return setMessage('Already scheduled. Use Switch departures at Signal Tower to change the time.');
+    }
+    if (newPost.dispatchDraftId != null && posts.some(row => row.status === 'scheduled' &&
+      row.platform === newPost.platform && row.scheduledDate === slot.date && row.scheduledTime === slot.time))
+      return setMessage('This channel already has a departure in that slot.');
     const post = {
       id: `post-${Date.now()}`,
       ...newPost,
@@ -276,7 +295,7 @@ export default function Calendar() {
     <div className={`rail-work rail-schedule ${colors.background}`}>
       {showForm ? (
         <ScheduleForm post={newPost} setPost={setNewPost} onSave={save} message={message}
-          onCancel={() => { setMessage(''); close(); }} />
+          onCancel={() => { setMessage(''); if (newPost.dispatchDraftId != null) setNewPost(emptyPost); close(); }} />
       ) : (
         <>
           <header className="rw-heading">

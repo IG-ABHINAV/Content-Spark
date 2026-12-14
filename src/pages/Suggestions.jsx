@@ -1,3 +1,4 @@
+import { board } from '../data/dispatch.js';
 import { readList, writeSaved } from '../data/records';
 import { useState } from 'react';
 import { Bookmark, Copy, RefreshCw } from 'lucide-react';
@@ -159,7 +160,8 @@ const Suggestions = () => {
 
     try {
       localStorage.setItem('suggestionData', JSON.stringify(suggestionData));
-      navigate('/generator?suggestion=true');
+      board(suggestionData);
+      navigate('/generator?suggestion=true', { state: { fromWalk: !!state?.fromWalk, railwayDraft: suggestionData } });
     } catch {
       setMessage('Couldn’t open the idea. Copy it to the generator instead.');
     }
@@ -195,6 +197,17 @@ const Suggestions = () => {
           {platforms.map(platform => <option key={platform} value={platform.toLowerCase()}>{platform}</option>)}
         </select>
       </header>
+      <form className="st-line st-rule" onSubmit={event => {
+        event.preventDefault();
+        const topic = String(new FormData(event.currentTarget).get('idea') || '').trim();
+        if (!topic) return setMessage('Enter an idea to begin.');
+        const railwayDraft = { topic, platform: selectedPlatform === 'all' ? 'instagram' : selectedPlatform };
+        if (!board(railwayDraft)) return setMessage('Could not save this ticket. Check device storage.');
+        navigate('/generator', { state: { railwayDraft, fromWalk: !!state?.fromWalk } });
+      }}>
+        <label className="st-flex">Your idea<input required name="idea" placeholder="A story worth telling" dir="auto" /></label>
+        <button type="submit" className="st-key">Issue ticket</button>
+      </form>
       <div className="st-tabs" role="group" aria-label="Suggestion category">
         {Object.entries(categories).map(([key, name]) => (
           <button key={key} aria-pressed={selectedCategory === key}

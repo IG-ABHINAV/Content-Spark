@@ -1,3 +1,4 @@
+import { board, ticket } from '../data/dispatch.js';
 import { readList, writeSaved } from '../data/records';
 import { requestDownload } from '../data/download';
 import { useEffect, useRef, useState } from "react";
@@ -92,6 +93,7 @@ function storeItem(brief, content, draft = false) {
   };
   list.unshift(item);
   writeSaved(storageKey, draft ? list : list.slice(0, 100));
+  return draft && board(item, true) ? item.id : null;
 }
 
 function SelectField({ label, name, value, onChange }) {
@@ -176,8 +178,8 @@ function Output({ brief, content, sample, onClose }) {
 
   const save = () => {
     try {
-      storeItem(brief, content, true);
-      setError("");
+      const linked = storeItem(brief, content, true);
+      setError(linked ? "" : "Draft saved in Depot. Could not attach a ticket.");
       setFeedback("draft");
     } catch {
       setError("Couldn’t save the draft on this device. Download a copy instead.");
@@ -251,7 +253,10 @@ export default function Generator() {
   const { colors } = useTheme();
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  const [input, setInput] = useState(() => briefFrom(location.state?.exampleBrief));
+  const [incoming, setIncoming] = useState(() => location.state?.railwayDraft);
+  const [input, setInput] = useState(() => briefFrom(incoming || location.state?.exampleBrief));
+  const [copy, setCopy] = useState(() => typeof incoming?.description === 'string' ? incoming.description :
+    typeof incoming?.content === 'string' ? incoming.content : '');
   const [template, setTemplate] = useState(null);
   const [result, setResult] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -272,11 +277,15 @@ export default function Generator() {
     : { content: result?.content, brief: result?.brief || input };
   // Never send a prewritten sample or stale generated copy with a new brief.
   const post = result?.editing || result?.brief === input ? result.content : null;
+  const prior = contentFrom(incoming || {});
+  const cursor = saved && ticket()?.draft;
+  const linked = cursor && cursor.id === saved ? cursor : null;
   const calendarPost = {
     title: post?.titles[0] || input.topic.trim(),
-    content: post?.description || input.topic.trim(),
+    content: copy.trim() || post?.description || input.topic.trim(),
+    dispatchDraftId: linked && linked.topic === input.topic && linked.platform === input.platform ? linked.id : undefined,
     platform: input.platform,
-    hashtags: post?.hashtags.join(', ') || '',
+    hashtags: (post?.hashtags || prior.hashtags).join(', '),
   };
 
   // The other pages pass records through storage. The landing example is route
@@ -361,6 +370,8 @@ export default function Generator() {
     generation.current?.abort();
     setIsGenerating(false);
     setInput(EMPTY_BRIEF);
+    setCopy("");
+    setIncoming(null);
     setTemplate(null);
     setResult(null);
     setError("");
@@ -387,9 +398,14 @@ export default function Generator() {
   function saveBrief() {
     if (!validate()) return;
     try {
-      storeItem(input, EMPTY_CONTENT, true);
-      setSaved(true);
-      setError("");
+      const source = post || (incoming ? prior : EMPTY_CONTENT);
+      const linked = storeItem(input, {
+        ...source,
+        description: copy.trim() || post?.description || "",
+        titles: post?.titles || (input.topic === incoming?.topic ? prior.titles : []),
+      }, true);
+      setSaved(linked || true);
+      setError(linked ? "" : "Brief saved in Depot. Could not attach a ticket.");
     } catch {
       setError("Couldn’t save the brief on this device. Check your browser storage.");
     }
@@ -411,6 +427,7 @@ export default function Generator() {
       const content = parseContent(text);
       if (!hasContent(content)) throw new Error("No usable content was returned. Please try again.");
       setResult({ brief: input, content });
+      setSaved(false);
       try {
         storeItem(input, content);
       } catch {
@@ -460,11 +477,16 @@ export default function Generator() {
                   <button type="button" className="sg-icon" aria-label="Close suggestions" onClick={() => clearSuggestions()}><X size={17} /></button>
                 </div>
                 {suggestions.map((suggestion, i) => <button type="button" key={i}
-                  onClick={() => { setInput({ ...input, topic: suggestion }); clearSuggestions(); topic.current.focus(); }}>
+                  onClick={() => { setInput({ ...input, topic: suggestion }); setSaved(false); clearSuggestions(); topic.current.focus(); }}>
                   {suggestion}
                 </button>)}
               </div>}
             </div>
+            <label htmlFor="dispatch-copy">Draft text (optional)</label>
+            <textarea id="dispatch-copy" rows={3} value={copy} dir="auto"
+              style={{ width: '100%', border: '1px solid currentColor', borderRadius: 8, padding: 10, fontSize: '1rem' }}
+              placeholder="Write your post locally. This text stays on this device."
+              onChange={e => { setCopy(e.target.value); setSaved(false); }} />
             <div className="sg-fields">
               <SelectField name="platform" label="Platform" value={input.platform} onChange={change} />
               <SelectField name="tone" label="Tone" value={input.tone} onChange={change} />
@@ -498,12 +520,12 @@ export default function Generator() {
             </div>
           </fieldset>
           <p id="sg-mode" role="status" className="sg-note">
-            {saved ? <>Saved in <Link to="/history">History &amp; drafts</Link> on this device. <Link to="/export">Export content</Link></>
+            {saved ? <>Saved in <Link to="/history">History &amp; drafts</Link> on this device. <Link to="/export" state={{ fromWalk: !!location.state?.fromWalk, railwayExport: { draftId: linked?.id } }}>Export content</Link></>
               : apiKey ? "Your topic is sent to Gemini for suggestions as you type."
               : "Preview mode. Save a brief or view a prewritten example. Live generation needs a Gemini API key."}
           </p>
           {input.topic.trim() && !isGenerating && (
-            <Link className="sg-link" to="/calendar" state={{ railwaySchedule: calendarPost }}>
+            <Link className="sg-link" to="/calendar" state={{ railwaySchedule: calendarPost, fromWalk: !!location.state?.fromWalk }}>
               Plan in Calendar <ArrowRight size={16} aria-hidden="true" />
             </Link>
           )}

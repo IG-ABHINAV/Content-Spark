@@ -1,3 +1,4 @@
+import { board, refreshTicket } from '../data/dispatch.js';
 import { readList, writeSaved } from '../data/records';
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -68,7 +69,7 @@ export default function ContentHistory() {
   function remove(id) {
     const next = items.filter(item => item.id !== id);
     if (!save(isDraft ? "savedDrafts" : "contentHistory", next)) return;
-    if (isDraft) setDrafts(next);
+    if (isDraft) { setDrafts(next); refreshTicket(); }
     else setHistory(next);
     if (bookmarks.includes(id)) bookmark(id);
     setRemoving(null);
@@ -163,6 +164,10 @@ export default function ContentHistory() {
                   <button className="st-warn" onClick={() => remove(item.id)}>Delete</button>
                 </> : <>
                   <button className="st-key" onClick={() => edit(item)}><Pencil /> Edit</button>
+                  {isDraft && <button onClick={() => {
+                    if (!board(item, true)) return setMessage('Could not reopen this ticket.');
+                    navigate('/generator', { state: { railwayDraft: item, fromWalk: !!state?.fromWalk } });
+                  }}>Resume ticket</button>}
                   {!isDraft && <button onClick={() => saveDraft(item)}>Save draft</button>}
                   <button className="st-icon" aria-label={"Copy " + itemTitle(item)} onClick={() => copy(item)}><Copy /></button>
                   <button className="st-icon" aria-label={"Delete " + itemTitle(item)} onClick={() => setRemoving(item.id)}><Trash2 /></button>

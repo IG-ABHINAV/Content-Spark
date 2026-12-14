@@ -18,9 +18,9 @@ const benches = [
     [1.12, 1.83, -.36, 'Station clock', 'Plan a post for tomorrow at 09:00 local time.', { tomorrow: true }],
   ],
   [
-    [-.72, 1.37, .27, 'Text parcel', 'Plain text for a script or notes.', { railwayExport: { format: 'txt' } }],
-    [-.08, 1.5, .31, 'Data parcel', 'Structured JSON for another tool.', { railwayExport: { format: 'json' } }],
-    [.61, 1.305, .24, 'Sheet parcel', 'CSV for a spreadsheet or tracker.', { railwayExport: { format: 'csv' } }],
+    [-.72, 1.37, .27, 'Text parcel', 'Preview the packed script as plain text before export.', { railwayExport: { format: 'txt' } }],
+    [-.08, 1.5, .31, 'Data parcel', 'Check your exact JSON payload at the Packing Bench.', { railwayExport: { format: 'json' } }],
+    [.61, 1.305, .24, 'Sheet parcel', 'Proof your CSV rows before downloading.', { railwayExport: { format: 'csv' } }],
   ],
   [
     [-.81, 1.74, -.29, 'Launch poster', 'Start with product announcements.', { board: 'business' }],
@@ -32,7 +32,7 @@ const benches = [
     [.47, 1.63, .17, 'History drawer', 'Look through generated posts on this device.', { drawer: 'history' }],
   ],
   [
-    [-.801, 1.32, .14, 'Red lever', 'Review calendar activity by status.', { signal: 'Activity' }],
+    [-.801, 1.32, .14, 'Red lever', 'See activity and move a scheduled departure.', { signal: 'Activity' }],
     [0, 1.32, .14, 'Amber lever', 'Compare topics in posts and drafts.', { signal: 'Topics' }],
     [.801, 1.32, .14, 'Green lever', 'Compare your saved work by platform.', { signal: 'Platforms' }],
   ],

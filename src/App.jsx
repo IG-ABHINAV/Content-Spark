@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import Landing from './pages/Landing';
 
+const DispatchTicket = lazy(() => import('./components/DispatchTicket'));
 const Explore = lazy(() => import('./explore/Explore'));
 
 const stations = new Map([
@@ -38,7 +39,7 @@ class ToolBoundary extends Component {
 }
 
 function Railway() {
-  const { pathname, search, hash, state } = useLocation();
+  const { pathname, search, hash, state, key: entry } = useLocation();
   const { colors } = useTheme();
   const path = pathname.toLowerCase().replace(/\/+$/, '') || '/';
   const station = stations.get(path);
@@ -66,7 +67,8 @@ function Railway() {
     <div className={`spark-tool ${colors.background}`}>
       <ToolBoundary key={path} fromWalk={state?.fromWalk === true}>
         <Suspense fallback={<p role="status" className="spark-tool-message">Opening {station.name}…</p>}>
-          <Tool />
+          <DispatchTicket />
+          <Tool key={entry} />
         </Suspense>
       </ToolBoundary>
     </div>
