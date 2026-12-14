@@ -147,7 +147,7 @@ export default function Explore() {
       <canvas className="walk-scene" ref={canvas} key={retry} tabIndex={0}
         aria-label="Railway walking view. Use WASD to move and drag to look. Q opens the guide." />
       <button ref={marker} hidden type="button" className="walk-marker" onClick={() => input.current?.inspect()}>
-        <Eye size={17} aria-hidden="true" /><kbd className="walk-desktop">E</kbd>
+        <Eye size={17} aria-hidden="true" /><kbd className="walk-desktop" aria-hidden="true">E</kbd><span className="walk-phone walk-marker-name" aria-hidden="true" />
       </button>
       <nav className="walk-top" aria-label="Walking controls">
         <Link to="/" aria-label="Back to railway overview"><ArrowLeft /> <span className="walk-wide">Overview</span></Link>
@@ -167,7 +167,7 @@ export default function Explore() {
       </div>
       {hint && !station && <div className="walk-hint">
         <span className="walk-desktop">WASD to walk · Drag to look · Q for map</span>
-        <span className="walk-phone">Left stick to walk · Drag to look</span>
+        <span className="walk-phone">Left stick to walk · Drag to look · Tap nearby actions</span>
       </div>}
       <Stick input={input} />
       {!station && gate.index >= 0 && <button className="walk-enter walk-gate" type="button" onClick={() => input.current?.toggleDoor()}>

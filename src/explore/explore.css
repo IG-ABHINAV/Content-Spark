@@ -94,3 +94,19 @@
   .walk-lens-caption h2 { display:inline; font-size:1.22rem; }
   .walk-lens-actions { margin-top:6px; }
 }
+
+/* The world marker follows its prop at a desk; on touch use a stable target
+   clear of the joystick, canvas drag layer and workspace button. */
+.walk .walk-marker,.walk .walk-enter,.walk-top :is(a,button){touch-action:manipulation}
+@media (width < 840px),(pointer:coarse) {
+ .walk .walk-marker:not([hidden]){
+  z-index:1;top:calc(max(68px,env(safe-area-inset-top) + 54px) + 40px)!important;
+  left:50%!important;transform:translateX(-50%);min-width:48px;min-height:48px;
+  max-width:calc(100% - max(13px,env(safe-area-inset-left)) - max(13px,env(safe-area-inset-right)));
+  gap:.47rem;padding:.44rem .82rem;line-height:1.2;background:#311e10f5;
+ }
+ .walk-marker svg {flex:none}
+ .walk-marker-name{overflow-wrap:anywhere}
+ .walk .walk-enter{min-height:48px}
+ .walk-hint{width:max-content;max-width:calc(100% - 26px);white-space:normal;text-align:center}
+}

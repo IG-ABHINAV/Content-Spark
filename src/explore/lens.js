@@ -53,7 +53,9 @@ export function makeLens(camera, reduced, marker) {
       point.set(next.x, next.y, next.z).project(camera)
       if (candidate !== next) {
         marker.setAttribute('aria-label', 'Inspect ' + next.name)
-        marker.title = 'Inspect ' + next.name + ' (E)'
+        marker.title = 'Inspect ' + next.name
+        const label = marker.querySelector('.walk-marker-name')
+        if (label) label.textContent = marker.title
         marker.hidden = false
         candidate = next
       }
