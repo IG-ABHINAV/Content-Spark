@@ -1,887 +1,514 @@
-import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { useTheme } from '../contexts/ThemeContext';
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
-  Sparkles,
-  Rocket,
-  FileText,
-  Copy,
-  Check,
-  RotateCcw,
-  Zap,
-  Lightbulb,
-  ChevronDown,
-  ChevronUp,
-  X,
-  ArrowLeft,
-  Home,
-  History,
-  Save,
-  BookmarkPlus,
-  Globe,
-  Languages,
-  BarChart3,
-  Calendar,
-  Users,
-  Download,
+  ArrowRight, ArrowUpRight, Check, ChevronDown, Copy, Download, History,
+  LoaderCircle, RotateCcw, Save, SlidersHorizontal, X,
 } from "lucide-react";
+import { COFFEE_EXAMPLES, COFFEE_TOPIC } from "../data/coffee";
+import { useTheme } from "../contexts/ThemeContext";
+import "./Generator.css";
 
 const GEMINI_API_URL =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
+const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
 
-const Generator = () => {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { colors } = useTheme();
-  const [input, setInput] = useState({
-    topic: "",
-    platform: "youtube",
-    tone: "neutral",
-    contentLength: "medium",
-    targetAudience: "",
-    language: "english",
+const EMPTY_BRIEF = {
+  topic: "", platform: "youtube", tone: "neutral",
+  contentLength: "medium", targetAudience: "", language: "english",
+};
+const EMPTY_CONTENT = { titles: [], hashtags: [], description: "" };
+
+const choices = {
+  platform: ["YouTube", "Instagram", "TikTok", "Twitter", "LinkedIn", "Facebook"],
+  tone: ["Neutral", "Funny", "Professional", "Exciting", "Casual", "Informative",
+    "Inspirational", "Engaging", "Creative"],
+  language: ["English", "Spanish", "French", "German", "Italian", "Portuguese",
+    "Chinese", "Japanese", "Korean", "Arabic", "Hindi", "Russian"],
+  contentLength: ["Short", "Medium", "Long"],
+};
+
+function briefFrom(data) {
+  if (!data) return EMPTY_BRIEF;
+  const brief = { ...EMPTY_BRIEF };
+  for (const key of Object.keys(brief)) {
+    if (typeof data[key] !== "string" || !data[key].trim()) continue;
+    brief[key] = choices[key] ? data[key].toLowerCase() : data[key];
+  }
+  if (!brief.topic && typeof data.title === "string") brief.topic = data.title;
+  return brief;
+}
+
+function contentFrom(data) {
+  const strings = list => Array.isArray(list)
+    ? list.filter(item => typeof item === "string" && item.trim())
+    : [];
+  return {
+    titles: strings(data.titles),
+    hashtags: strings(data.hashtags),
+    description: typeof data.description === "string" ? data.description : "",
+  };
+}
+
+function hasContent({ titles, hashtags, description }) {
+  return Boolean(titles.length || hashtags.length || description.trim());
+}
+
+async function requestText(prompt, signal) {
+  if (!apiKey) throw new Error("Live generation needs a Gemini API key.");
+  const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+    signal,
   });
-  const [selectedTemplate, setSelectedTemplate] = useState(null);
+  const data = await response.json();
+  if (data.error) throw new Error(data.error.message);
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error("No text was returned. Try another topic.");
+  return text;
+}
 
-  const [generated, setGenerated] = useState({
-    titles: [],
-    hashtags: [],
-    description: "",
-  });
+function parseContent(text) {
+  const json = text.match(/\{[\s\S]*\}/);
+  if (json) return contentFrom(JSON.parse(json[0]));
+  // Also accept the plain-text headings used by older responses.
+  const titles = (text.match(/titles?:?\s*\n*(.*\n.*\n.*)/i)?.[1] || "")
+    .split("\n").map(line => line.replace(/^[-*\d.)\s]+/, "").trim()).filter(Boolean);
+  const hashtags = text.match(/hashtags?:?\s*\n*((?:#[a-z0-9_]+(?:\s|,\s*|$)\n*)+)/i)?.[1]
+    .match(/#[a-z0-9_]+/gi)?.slice(0, 5) || [];
+  const description = text.match(/description:?\s*\n*((?:(?!titles|hashtags).+\n*)+)/i)?.[1].trim() || "";
+  return { titles, hashtags, description };
+}
 
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [copied, setCopied] = useState({});
-  const [error, setError] = useState(null);
-  const [showAdvanced, setShowAdvanced] = useState(false);
+function storeItem(brief, content, draft = false) {
+  const storageKey = draft ? "savedDrafts" : "contentHistory";
+  const list = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  const date = new Date().toISOString();
+  const item = {
+    id: Date.now().toString(), ...brief, ...content,
+    ...(draft ? { type: "draft", savedAt: date } : { createdAt: date }),
+  };
+  list.unshift(item);
+  localStorage.setItem(storageKey, JSON.stringify(draft ? list : list.slice(0, 100)));
+}
 
-  // Real-time suggestions
-  const [suggestions, setSuggestions] = useState([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [isTyping, setIsTyping] = useState(false);
-  const [typingTimeout, setTypingTimeout] = useState(null);
+function SelectField({ label, name, value, onChange }) {
+  // Custom templates can supply a platform outside the six built-in choices.
+  const options = choices[name];
+  const custom = !options.some(option => option.toLowerCase() === value);
+  return (
+    <div className={`sg-field sg-${name}`}>
+      <label htmlFor={name}>{label}</label>
+      <div className="sg-select">
+        <select id={name} name={name} value={value} onChange={onChange}>
+          {custom && <option value={value}>{value}</option>}
+          {options.map(option => <option key={option} value={option.toLowerCase()}>{option}</option>)}
+        </select>
+        <ChevronDown size={16} aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
 
-  // Check for template or edit content on component mount
+// The pressed-paper tickets are decorative. No WebGL, texture files or frame loop.
+function ExampleTickets({ example, onOpen }) {
+  return (
+    <button className="sg-stage" type="button" onClick={onOpen}
+      aria-label={`View ${example.name} example: ${COFFEE_TOPIC}`}>
+      <span className="sg-stack" aria-hidden="true">
+        <span className="sg-ticket sg-back" />
+        <span className="sg-ticket sg-middle" />
+        <span className="sg-ticket sg-front">
+          <span className="sg-stub"><span>Content Spark</span><span>Sample</span></span>
+          <svg viewBox="0 0 260 104" fill="none" width="260" height="104">
+            <circle cx="174" cy="50" r="47" fill="#b34527" />
+            <path d="M0 69C52 33 79 32 119 60C139 74 175 89 220 66L260 47V104H0Z" fill="#cb9873" />
+            <path d="M0 86C65 70 108 84 137 76C191 61 196 37 260 30V104H0Z" fill="#33271f" />
+            <path d="M24 104Q50 85 124 78Q169 74 180 64M119 104Q109 97 143 84Q178 72 180 64" fill="#f9efda"/>
+            <path d="M73 104Q91 90 144 79Q175 73 180 64" stroke="#33271f" strokeWidth="3" />
+            <path d="M20 21H72M36 28H92M201 17H250" stroke="#f9efda" strokeWidth="3" />
+          </svg>
+          <span className="sg-print">The first <i>pour.</i></span>
+          <span className="sg-stub"><span>{example.name}</span><span className="sg-code" /></span>
+        </span>
+      </span>
+      <span className="sg-caption">
+        <span>View {example.name} example</span>
+        <ArrowUpRight size={20} aria-hidden="true" />
+      </span>
+    </button>
+  );
+}
+
+function Output({ brief, content, sample, onClose }) {
+  const [feedback, setFeedback] = useState("");
+  const [error, setError] = useState("");
+  const { titles, hashtags, description } = content;
+  const heading = sample ? "Example" : "Generated Content";
+  const markdown = `# Content Spark ${heading}\n\nTopic: ${brief.topic}\nPlatform: ${brief.platform}\nTone: ${brief.tone}\n\n### Titles\n${titles.map(title => `- ${title}`).join("\n")}\n\n### Hashtags\n${hashtags.join(" ")}\n\n### Description\n${description}`;
+
   useEffect(() => {
-    if (searchParams.get('template') === 'true') {
-      const template = localStorage.getItem('selectedTemplate');
-      if (template) {
-        const templateData = JSON.parse(template);
-        setSelectedTemplate(templateData);
-        setInput(prev => ({
-          ...prev,
-          topic: templateData.template.title.replace(/\[[^\]]+\]/g, '').trim(),
-          tone: templateData.tone.toLowerCase(),
-          platform: templateData.platform.toLowerCase().split('/')[0] || 'youtube'
-        }));
-        // Clear the template from localStorage after use
-        localStorage.removeItem('selectedTemplate');
-      }
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(""), 2000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+
+  const copy = async (text, key) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setError("");
+      setFeedback(key);
+    } catch {
+      setError("Clipboard access is blocked. Select the text to copy it manually.");
     }
-    
-    // Check for edit content
-    if (searchParams.get('edit') === 'true') {
-      const editContent = localStorage.getItem('editContent');
-      if (editContent) {
-        const contentData = JSON.parse(editContent);
-        setInput(prev => ({
-          ...prev,
-          topic: contentData.topic || contentData.title || '',
-          platform: contentData.platform || 'youtube',
-          tone: contentData.tone || 'neutral',
-          contentLength: contentData.contentLength || 'medium',
-          targetAudience: contentData.targetAudience || '',
-          language: contentData.language || 'english'
-        }));
-        
-        // Pre-populate generated content if available
-        if (contentData.titles || contentData.description || contentData.hashtags) {
-          setGenerated({
-            titles: contentData.titles || [],
-            hashtags: contentData.hashtags || [],
-            description: contentData.description || ''
-          });
+  };
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `content-${new Date().toISOString().slice(0, 10)}.md`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const save = () => {
+    try {
+      storeItem(brief, content, true);
+      setError("");
+      setFeedback("draft");
+    } catch {
+      setError("Couldn’t save the draft on this device. Download a copy instead.");
+    }
+  };
+
+  const copyIcon = key => feedback === key
+    ? <Check aria-hidden="true" size={16} />
+    : <Copy aria-hidden="true" size={16} />;
+
+  return (
+    <article className="sg-output">
+      <div className="sg-row">
+        <h2>{sample ? `${sample.name} example` : "Generated content"}</h2>
+        {sample && <button type="button" className="sg-icon" onClick={onClose} aria-label="Close example"><X size={19} /></button>}
+      </div>
+      <p className="sg-note" dir="auto">{sample && "Prewritten sample · "}{brief.topic}</p>
+      {titles.length > 0 && <>
+        <h3>Titles</h3>
+        <ol>
+          {titles.map((title, index) => (
+            <li className="sg-title" key={index}>
+              <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              <p dir="auto">{title}</p>
+              <button className="sg-icon" type="button" aria-label={`Copy title ${index + 1}`}
+                onClick={() => copy(title, `title-${index}`)}>{copyIcon(`title-${index}`)}</button>
+            </li>
+          ))}
+        </ol>
+      </>}
+      {hashtags.length > 0 && <>
+        <div className="sg-row sg-subhead">
+          <h3>Hashtags</h3>
+          <button className="sg-icon" type="button" aria-label="Copy all hashtags"
+            onClick={() => copy(hashtags.join(" "), "tags")}>{copyIcon("tags")}</button>
+        </div>
+        <div className="sg-tags">
+          {hashtags.map((tag, index) => (
+            <button type="button" key={index} onClick={() => copy(tag, `tag-${index}`)}
+              aria-label={`Copy ${tag}`}><span dir="auto">{tag}</span>{copyIcon(`tag-${index}`)}</button>
+          ))}
+        </div>
+      </>}
+      {description && <>
+        <div className="sg-row sg-subhead">
+          <h3>Description</h3>
+          <button className="sg-icon" type="button" aria-label="Copy description"
+            onClick={() => copy(description, "description")}>{copyIcon("description")}</button>
+        </div>
+        <p className="sg-description" dir="auto">{description}</p>
+      </>}
+      <div className="sg-actions">
+        <button type="button" className="sg-button sg-primary" onClick={() => copy(markdown, "all")}>
+          {copyIcon("all")}{feedback === "all" ? "Copied!" : "Copy all"}
+        </button>
+        {!sample && <button type="button" className="sg-button" onClick={save} disabled={feedback === "draft"}>
+          <Save size={16} />{feedback === "draft" ? "Saved!" : "Save draft"}
+        </button>}
+        <button type="button" className="sg-button" onClick={download}><Download size={16} />Download</button>
+      </div>
+      <div className="sg-sr" role="status">{feedback && (feedback === "draft" ? "Draft saved" : "Copied")}</div>
+      {error && <p className="sg-error" role="alert">{error}</p>}
+      {!sample && <Link className="sg-link" to="/history"><History size={16} />View all history &amp; drafts</Link>}
+    </article>
+  );
+}
+
+export default function Generator() {
+  const { colors } = useTheme();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const [input, setInput] = useState(() => briefFrom(location.state?.exampleBrief));
+  const [template, setTemplate] = useState(null);
+  const [result, setResult] = useState(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggesting, setSuggesting] = useState(false);
+  const topic = useRef(null);
+  const output = useRef(null);
+  const generation = useRef(null);
+  const example = COFFEE_EXAMPLES.find(item => item.platform === input.platform) || COFFEE_EXAMPLES[0];
+  // A sample follows the selected channel, never the user's private topic.
+  // Editing a stored post retains its copy but uses the revised brief on save.
+  const preview = result?.sample
+    ? { sample: example, content: example, brief: { ...example, topic: COFFEE_TOPIC } }
+    : { content: result?.content, brief: result?.brief || input };
+  // Never send a prewritten sample or stale generated copy with a new brief.
+  const post = result?.editing || result?.brief === input ? result.content : null;
+  const calendarPost = {
+    title: post?.titles[0] || input.topic.trim(),
+    content: post?.description || input.topic.trim(),
+    platform: input.platform,
+    hashtags: post?.hashtags.join(', ') || '',
+  };
+
+  // The other pages pass records through storage. The landing example is route
+  // state only: opening a brief must not initiate generation or suggestions.
+  useEffect(() => {
+    const keys = { template: "selectedTemplate", edit: "editContent", suggestion: "suggestionData" };
+    for (const [flag, key] of Object.entries(keys)) {
+      if (searchParams.get(flag) !== "true") continue;
+      try {
+        const record = JSON.parse(localStorage.getItem(key));
+        if (!record) continue;
+        const brief = briefFrom(record);
+        if (flag === "template") {
+          brief.topic = (record.template?.title || "").replace(/\[[^\]]+\]/g, "").trim();
+          brief.platform = brief.platform.split("/")[0] || "youtube";
+          setTemplate(record);
         }
-        
-        // Clear the edit content from localStorage after use
-        localStorage.removeItem('editContent');
-      }
-    }
-    
-    // Check for suggestion from suggestions page
-    if (searchParams.get('suggestion') === 'true') {
-      const suggestionData = localStorage.getItem('suggestionData');
-      if (suggestionData) {
-        const sugData = JSON.parse(suggestionData);
-        setInput(prev => ({
-          ...prev,
-          topic: sugData.topic || '',
-          platform: sugData.platform || 'youtube',
-          tone: sugData.tone || 'neutral',
-          targetAudience: sugData.targetAudience || ''
-        }));
-        
-        // Clear the suggestion data from localStorage after use
-        localStorage.removeItem('suggestionData');
+        if (flag === "edit") {
+          const content = contentFrom(record);
+          if (hasContent(content)) setResult({ content, editing: true });
+        }
+        setInput(brief);
+        setAdvanced(!!brief.targetAudience || brief.contentLength !== "medium");
+        localStorage.removeItem(key);
+      } catch {
+        setError("Couldn’t open the saved brief. You can still start a new one.");
       }
     }
   }, [searchParams]);
 
-  // Handle input change with real-time suggestions
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setInput((prev) => ({ ...prev, [name]: value }));
-
-    if (name === "topic" && value.length > 3) {
-      setIsTyping(true);
-      if (typingTimeout) clearTimeout(typingTimeout);
-      setTypingTimeout(
-        setTimeout(() => {
-          fetchSuggestions(value);
-          setIsTyping(false);
-        }, 500)
-      );
-    } else {
-      setSuggestions([]);
-      setShowSuggestions(false);
-    }
-  };
-
-  // Fetch topic suggestions
-  const fetchSuggestions = async (topic) => {
-    try {
-      const prompt = `Suggest 3 related topics to "${topic}" for content creation. Format as plain topics, each on a new line.`;
-      const response = await fetch(
-        `${GEMINI_API_URL}?key=${import.meta.env.VITE_GEMINI_API_KEY}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-          }),
-        }
-      );
-      const data = await response.json();
-      if (data.error) throw new Error(data.error.message);
-      const text = data.candidates[0].content.parts[0].text;
-      const suggestionsArray = text
-        .split("\n")
-        .filter((s) => s.trim())
-        .slice(0, 3);
-      setSuggestions(suggestionsArray);
-      setShowSuggestions(suggestionsArray.length > 0);
-    } catch (error) {
-      console.error("Suggestions error:", error);
-      setSuggestions([]);
-      setShowSuggestions(false);
-    }
-  };
-
-  // Apply suggestion
-  const applySuggestion = (suggestion) => {
-    setInput((prev) => ({ ...prev, topic: suggestion }));
-    setShowSuggestions(false);
-  };
-
-  // Generate content
-  const handleGenerate = async () => {
-    if (!input.topic) {
-      setError("Please enter a topic!");
-      return;
-    }
-    setIsGenerating(true);
-    setGenerated({ titles: [], hashtags: [], description: "" });
-    setError(null);
-
-    try {
-      const languageInstruction = input.language !== 'english' ? ` Write all content in ${input.language}.` : '';
-      const prompt = `Create engaging content for a ${
-        input.platform
-      } post about "${input.topic}" with a ${input.tone} tone, ${
-        input.contentLength
-      } length, targeted at ${
-        input.targetAudience || "general audience"
-      }.${languageInstruction} Generate: 1. Three catchy titles (JSON array) 2. Five relevant hashtags (JSON array) 3. A compelling description (string). Format as JSON with keys: titles, hashtags, description.`;
-
-      const response = await fetch(
-        `${GEMINI_API_URL}?key=${import.meta.env.VITE_GEMINI_API_KEY}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-          }),
-        }
-      );
-      const data = await response.json();
-      if (data.error) throw new Error(data.error.message);
-      const text = data.candidates[0].content.parts[0].text;
-      const jsonMatch = text.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const contentJson = JSON.parse(jsonMatch[0]);
-        const generatedContent = {
-          titles: contentJson.titles || [],
-          hashtags: contentJson.hashtags || [],
-          description: contentJson.description || "",
-        };
-        setGenerated(generatedContent);
-        
-        // Save to history
-        saveToHistory(generatedContent);
-      } else {
-        processFallbackResponse(text);
+  useEffect(() => {
+    if (!query || !apiKey) return;
+    const request = new AbortController();
+    const timer = setTimeout(async () => {
+      const prompt = `Suggest 3 related topics to "${query}" for content creation. Format as plain topics, each on a new line.`;
+      try {
+        const text = await requestText(prompt, request.signal);
+        if (!request.signal.aborted) setSuggestions(text.split("\n").filter(s => s.trim()).slice(0, 3));
+      } catch {
+        if (!request.signal.aborted) setSuggestions([]);
+      } finally {
+        if (!request.signal.aborted) setSuggesting(false);
       }
-    } catch (error) {
-      setError(`Failed to generate: ${error.message}`);
-    } finally {
-      setIsGenerating(false);
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      request.abort();
+    };
+  }, [query]);
+
+  useEffect(() => () => generation.current?.abort(), []);
+
+  useEffect(() => {
+    if (!result || result.editing) return;
+    const panel = output.current;
+    panel.focus({ preventScroll: true });
+    const { top } = panel.getBoundingClientRect();
+    const workspace = panel.closest(".cs-rail__workspace");
+    if (workspace) {
+      workspace.scrollBy({ top: top - workspace.getBoundingClientRect().top - 12 });
+    } else if (top < 72 || top > window.innerHeight * 0.4) {
+      panel.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     }
-  };
+  }, [result]);
 
-  // Fallback response processing
-  const processFallbackResponse = (text) => {
-    const titles = (text.match(/titles?:?\s*\n*(.*\n.*\n.*)/i)?.[1] || "")
-      .split("\n")
-      .map((t) => t.replace(/^[-*\d.)\s]+/, "").trim())
-      .filter((t) => t)
-      .slice(0, 3);
-    const hashtags =
-      (
-        text.match(
-          /hashtags?:?\s*\n*((?:#[a-z0-9_]+(?:\s|,\s*|$)\n*)+)/i
-        )?.[1] || ""
-      )
-        .match(/#[a-z0-9_]+/gi)
-        ?.slice(0, 5) || [];
-    const description =
-      text
-        .match(/description:?\s*\n*((?:(?!titles|hashtags).+\n*)+)/i)?.[1]
-        .trim() || "";
-    const generatedContent = { titles, hashtags, description };
-    setGenerated(generatedContent);
-    
-    // Save to history
-    saveToHistory(generatedContent);
-  };
+  function clearSuggestions(nextQuery = "") {
+    setQuery(nextQuery);
+    setSuggesting(Boolean(nextQuery));
+    setSuggestions([]);
+  }
 
-  // Reset inputs
-  const handleReset = () => {
-    setInput({
-      topic: "",
-      platform: "youtube",
-      tone: "neutral",
-      contentLength: "medium",
-      targetAudience: "",
-      language: "english",
-    });
-    setGenerated({ titles: [], hashtags: [], description: "" });
-    setError(null);
-  };
+  function change({ target: { name, value } }) {
+    setInput(prev => ({ ...prev, [name]: value }));
+    setSaved(false);
+    setError("");
+    clearSuggestions(apiKey && name === "topic" && value.trim().length > 3 ? value : "");
+  }
 
-  // Save to history
-  const saveToHistory = (generatedContent) => {
-    const historyItem = {
-      id: Date.now().toString(),
-      topic: input.topic,
-      platform: input.platform,
-      tone: input.tone,
-      contentLength: input.contentLength,
-      targetAudience: input.targetAudience,
-      language: input.language,
-      titles: generatedContent.titles,
-      hashtags: generatedContent.hashtags,
-      description: generatedContent.description,
-      createdAt: new Date().toISOString()
-    };
-    
-    const existingHistory = JSON.parse(localStorage.getItem('contentHistory') || '[]');
-    const updatedHistory = [historyItem, ...existingHistory].slice(0, 100); // Keep only last 100 items
-    localStorage.setItem('contentHistory', JSON.stringify(updatedHistory));
-  };
+  function reset() {
+    generation.current?.abort();
+    setIsGenerating(false);
+    setInput(EMPTY_BRIEF);
+    setTemplate(null);
+    setResult(null);
+    setError("");
+    setSaved(false);
+    setAdvanced(false);
+    clearSuggestions();
+    topic.current.focus();
+  }
 
-  // Save as draft
-  const saveDraft = () => {
-    const draftItem = {
-      id: Date.now().toString(),
-      topic: input.topic,
-      platform: input.platform,
-      tone: input.tone,
-      contentLength: input.contentLength,
-      targetAudience: input.targetAudience,
-      titles: generated.titles,
-      hashtags: generated.hashtags,
-      description: generated.description,
-      savedAt: new Date().toISOString(),
-      type: 'draft'
-    };
-    
-    const existingDrafts = JSON.parse(localStorage.getItem('savedDrafts') || '[]');
-    const updatedDrafts = [draftItem, ...existingDrafts];
-    localStorage.setItem('savedDrafts', JSON.stringify(updatedDrafts));
-    
-    // Show success feedback
-    setCopied(prev => ({ ...prev, 'draft': true }));
-    setTimeout(() => setCopied(prev => ({ ...prev, 'draft': false })), 2000);
-  };
+  function openSample() {
+    clearSuggestions();
+    setError("");
+    setResult({ sample: true });
+  }
 
-  // Copy to clipboard
-  const handleCopy = (text, key) => {
-    navigator.clipboard.writeText(text);
-    setCopied((prev) => ({ ...prev, [key]: true }));
-    setTimeout(() => setCopied((prev) => ({ ...prev, [key]: false })), 2000);
-  };
+  function validate() {
+    clearSuggestions();
+    if (input.topic.trim()) return true;
+    setError("Please enter a topic.");
+    topic.current.focus();
+    return false;
+  }
 
-  // Animation variants
-  const containerVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.5 } },
-  };
-  const itemVariants = {
-    hidden: { opacity: 0, scale: 0.95 },
-    visible: { opacity: 1, scale: 1, transition: { duration: 0.3 } },
-  };
-  const staggerVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
-  };
+  function saveBrief() {
+    if (!validate()) return;
+    try {
+      storeItem(input, EMPTY_CONTENT, true);
+      setSaved(true);
+      setError("");
+    } catch {
+      setError("Couldn’t save the brief on this device. Check your browser storage.");
+    }
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!apiKey) return saveBrief();
+    if (isGenerating || !validate()) return;
+    const request = new AbortController();
+    generation.current = request;
+    setIsGenerating(true);
+    setError("");
+    try {
+      const languageInstruction = input.language !== "english" ? ` Write all content in ${input.language}.` : "";
+      const prompt = `Create engaging content for a ${input.platform} post about "${input.topic}" with a ${input.tone} tone, ${input.contentLength} length, targeted at ${input.targetAudience || "general audience"}.${languageInstruction} Generate: 1. Three catchy titles (JSON array) 2. Five relevant hashtags (JSON array) 3. A compelling description (string). Format as JSON with keys: titles, hashtags, description.`;
+      const text = await requestText(prompt, request.signal);
+      if (request.signal.aborted) return;
+      const content = parseContent(text);
+      if (!hasContent(content)) throw new Error("No usable content was returned. Please try again.");
+      setResult({ brief: input, content });
+      try {
+        storeItem(input, content);
+      } catch {
+        setError("Content is ready, but saving to history failed. Download a copy instead.");
+      }
+    } catch (err) {
+      if (!request.signal.aborted) setError(`Failed to generate: ${err.message}`);
+    } finally {
+      if (generation.current === request) setIsGenerating(false);
+    }
+  }
 
   return (
-    <div className={`min-h-screen transition-all duration-500`}>
-      {/* Background Effects */}
-      <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg%20width%3D%2260%22%20height%3D%2260%22%20viewBox%3D%220%200%2060%2060%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cg%20fill%3D%22none%22%20fill-rule%3D%22evenodd%22%3E%3Cg%20fill%3D%22%239C92AC%22%20fill-opacity%3D%220.1%22%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2230%22%20r%3D%224%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')] opacity-20"></div>
-      
-      <div className="relative z-10 py-12 px-4 sm:px-6 lg:px-8">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="max-w-4xl mx-auto"
-        >
-          {/* Header Section */}
-          <div className="text-center mb-12">
-            <motion.h1
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className={`text-4xl md:text-5xl font-extrabold ${colors.text.primary} mb-4`}
-            >
-              Content Generator
-            </motion.h1>
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.2 }}
-              className={`text-xl ${colors.text.secondary} max-w-2xl mx-auto`}
-            >
-              Transform your ideas into viral content with AI-powered generation
-            </motion.p>
+    <div className={`spark-generator ${colors.background}`}>
+      <header className="sg-heading">
+        <h1>Content <i>generator</i></h1>
+        <div className="sg-links">
+          <Link className="sg-link" to="/templates">Templates <ArrowUpRight size={16} /></Link>
+          <Link className="sg-link" to="/history">History &amp; drafts <ArrowUpRight size={16} /></Link>
+        </div>
+      </header>
+      <div className="sg-layout">
+        <form className="sg-form" onSubmit={submit}>
+          {template && <div className="sg-row sg-template">
+            <div><strong>Template: {template.name}</strong><p>{template.description}</p></div>
+            <button type="button" className="sg-icon" onClick={() => setTemplate(null)} aria-label="Dismiss template"><X size={18} /></button>
+          </div>}
+          <div className="sg-row">
+            <label htmlFor="topic">Topic</label>
+            <button type="button" className="sg-link" onClick={reset}><RotateCcw size={14} />Reset</button>
           </div>
-
-          {/* Template Info */}
-          {selectedTemplate && (
-            <motion.div
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-gradient-to-r from-blue-600/20 to-cyan-600/20 backdrop-blur-sm rounded-2xl p-6 border border-blue-400/30 mb-6"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-bold text-white mb-2">Using Template: {selectedTemplate.name}</h3>
-                  <p className="text-gray-300 text-sm">{selectedTemplate.description}</p>
+          <fieldset disabled={isGenerating}>
+            <div className="sg-topic" onKeyDown={e => {
+              if (e.key === "Escape" && (query || suggestions.length)) {
+                e.preventDefault();
+                clearSuggestions();
+              }
+            }}
+              onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) clearSuggestions(); }}>
+              <textarea id="topic" name="topic" ref={topic} value={input.topic} rows={3} aria-required="true"
+                aria-invalid={!!error && !input.topic.trim()} aria-describedby={error ? "sg-alert" : "sg-mode"}
+                placeholder="What’s your next post about?" onChange={change} dir="auto" />
+              {suggesting && <LoaderCircle aria-label="Loading related topics" size={17} className="sg-spin" />}
+              {suggestions.length > 0 && <div className="sg-suggestions" onMouseDown={e => e.preventDefault()}>
+                <div className="sg-row">
+                  <strong>Related topics</strong>
+                  <button type="button" className="sg-icon" aria-label="Close suggestions" onClick={() => clearSuggestions()}><X size={17} /></button>
                 </div>
-                <button
-                  onClick={() => setSelectedTemplate(null)}
-                  className="p-2 text-gray-300 hover:text-white transition-colors"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </motion.div>
-          )}
-
-          {/* Main Content */}
-          <motion.div className={`${colors.card} rounded-2xl p-6 sm:p-8 border ${colors.border}`}>
-          <div className="space-y-6">
-            {/* Topic Input */}
-            <div className="relative">
-              <label
-                htmlFor="topic"
-                className={`flex items-center text-sm font-medium ${colors.text.primary} mb-2`}
-              >
-                <Lightbulb className="h-4 w-4 mr-2 text-blue-400" />
-                Topic
-              </label>
-              <input
-                id="topic"
-                name="topic"
-                type="text"
-                value={input.topic}
-                onChange={handleInputChange}
-                placeholder="e.g., Content creation tips"
-                className={`w-full px-4 py-3 rounded-lg border ${colors.input.border} ${colors.input.background} ${colors.input.text} ${colors.input.borderFocus} ${colors.input.hover} transition-colors`}
-              />
-              {isTyping && (
-                <div className="absolute right-3 top-9">
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{
-                      repeat: Infinity,
-                      duration: 1,
-                      ease: "linear",
-                    }}
-                  >
-                    <svg
-                      className="w-5 h-5 text-indigo-500"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                        fill="none"
-                      />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      />
-                    </svg>
-                  </motion.div>
-                </div>
-              )}
-              <AnimatePresence>
-                {showSuggestions && suggestions.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.3 }}
-                    className="flex absolute z-10 w-full mt-1 bg-slate-800/95 backdrop-blur-sm rounded-md shadow-lg border border-white/20"
-                  >
-                    <div className="px-4 py-2 absolute right-2 top-2">
-                      <X
-                        className="h-6 w-6 text-gray-500 cursor-pointer"
-                        onClick={() => setShowSuggestions(false)}
-                      />
-                    </div>
-                    <ul className="py-1">
-                      {suggestions.map((suggestion, index) => (
-                        <motion.li
-                          key={index}
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          transition={{ delay: index * 0.1 }}
-                        >
-                          <button
-                            onClick={() => applySuggestion(suggestion)}
-                            className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-white/10"
-                          >
-                            {suggestion}
-                          </button>
-                        </motion.li>
-                      ))}
-                    </ul>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                {suggestions.map((suggestion, i) => <button type="button" key={i}
+                  onClick={() => { setInput({ ...input, topic: suggestion }); clearSuggestions(); topic.current.focus(); }}>
+                  {suggestion}
+                </button>)}
+              </div>}
             </div>
-
-            {/* Platform, Tone, and Language */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label
-                  htmlFor="platform"
-                  className={`flex items-center text-sm font-medium ${colors.text.primary} mb-2`}
-                >
-                  <Rocket className="h-4 w-4 mr-2 text-blue-400" />
-                  Platform
-                </label>
-                <select
-                  id="platform"
-                  name="platform"
-                  value={input.platform}
-                  onChange={handleInputChange}
-                  className={`w-full px-4 py-3 rounded-lg border ${colors.input.border} ${colors.input.background} ${colors.input.text} ${colors.input.borderFocus} ${colors.input.hover} transition-colors`}
-                >
-                  <option value="youtube">YouTube</option>
-                  <option value="instagram">Instagram</option>
-                  <option value="tiktok">TikTok</option>
-                  <option value="twitter">Twitter</option>
-                  <option value="linkedin">LinkedIn</option>
-                  <option value="facebook">Facebook</option>
-                </select>
-              </div>
-              <div>
-                <label
-                  htmlFor="tone"
-                  className={`flex items-center text-sm font-medium ${colors.text.primary} mb-2`}
-                >
-                  <Sparkles className="h-4 w-4 mr-2 text-blue-400" />
-                  Tone
-                </label>
-                <select
-                  id="tone"
-                  name="tone"
-                  value={input.tone}
-                  onChange={handleInputChange}
-                  className={`w-full px-4 py-3 rounded-lg border ${colors.input.border} ${colors.input.background} ${colors.input.text} ${colors.input.borderFocus} ${colors.input.hover} transition-colors`}
-                >
-                  <option value="neutral">Neutral</option>
-                  <option value="funny">Funny</option>
-                  <option value="professional">Professional</option>
-                  <option value="exciting">Exciting</option>
-                  <option value="casual">Casual</option>
-                  <option value="informative">Informative</option>
-                  <option value="inspirational">Inspirational</option>
-                </select>
-              </div>
-              <div>
-                <label
-                  htmlFor="language"
-                  className={`flex items-center text-sm font-medium ${colors.text.primary} mb-2`}
-                >
-                  <Languages className="h-4 w-4 mr-2 text-blue-400" />
-                  Language
-                </label>
-                <select
-                  id="language"
-                  name="language"
-                  value={input.language}
-                  onChange={handleInputChange}
-                  className={`w-full px-4 py-3 rounded-lg border ${colors.input.border} ${colors.input.background} ${colors.input.text} ${colors.input.borderFocus} ${colors.input.hover} transition-colors`}
-                >
-                  <option value="english">English</option>
-                  <option value="spanish">Spanish</option>
-                  <option value="french">French</option>
-                  <option value="german">German</option>
-                  <option value="italian">Italian</option>
-                  <option value="portuguese">Portuguese</option>
-                  <option value="chinese">Chinese</option>
-                  <option value="japanese">Japanese</option>
-                  <option value="korean">Korean</option>
-                  <option value="arabic">Arabic</option>
-                  <option value="hindi">Hindi</option>
-                  <option value="russian">Russian</option>
-                </select>
-              </div>
+            <div className="sg-fields">
+              <SelectField name="platform" label="Platform" value={input.platform} onChange={change} />
+              <SelectField name="tone" label="Tone" value={input.tone} onChange={change} />
+              <SelectField name="language" label="Language" value={input.language} onChange={change} />
             </div>
-
-            {/* Advanced Options */}
-            <button
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              className={`flex items-center text-sm ${colors.text.accent} hover:${colors.text.primary} transition-colors`}
-            >
-              <ChevronDown
-                className={`h-4 w-4 mr-1 transition-transform ${
-                  showAdvanced ? "rotate-180" : ""
-                }`}
-              />
-              Advanced Options
+            <button type="button" className="sg-fold" aria-expanded={advanced} aria-controls="sg-advanced"
+              onClick={() => setAdvanced(!advanced)}>
+              <SlidersHorizontal size={17} />Advanced options<ChevronDown size={17} />
             </button>
-            <AnimatePresence>
-              {showAdvanced && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-                >
-                  <div>
-                    <label
-                      htmlFor="contentLength"
-                      className={`block text-sm font-medium ${colors.text.primary} mb-2`}
-                    >
-                      Content Length
-                    </label>
-                    <select
-                      id="contentLength"
-                      name="contentLength"
-                      value={input.contentLength}
-                      onChange={handleInputChange}
-                      className={`w-full px-4 py-3 rounded-lg border ${colors.input.border} ${colors.input.background} ${colors.input.text} ${colors.input.borderFocus} ${colors.input.hover} transition-colors`}
-                    >
-                      <option value="short">Short</option>
-                      <option value="medium">Medium</option>
-                      <option value="long">Long</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="targetAudience"
-                      className={`block text-sm font-medium ${colors.text.primary} mb-2`}
-                    >
-                      Target Audience
-                    </label>
-                    <input
-                      id="targetAudience"
-                      name="targetAudience"
-                      type="text"
-                      value={input.targetAudience}
-                      onChange={handleInputChange}
-                      placeholder="e.g., Marketing pros"
-                      className={`w-full px-4 py-3 rounded-lg border ${colors.input.border} ${colors.input.background} ${colors.input.text} ${colors.input.borderFocus} ${colors.input.hover} transition-colors`}
-                    />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <motion.button
-                onClick={handleGenerate}
-                disabled={isGenerating}
-                whileHover={{ scale: 1.02, boxShadow: "0 20px 40px rgba(168, 85, 247, 0.4)" }}
-                whileTap={{ scale: 0.98 }}
-                className="flex-1 py-4 px-6 bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold rounded-xl shadow-2xl hover:shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-all duration-300"
-              >
-                {isGenerating ? (
-                  <span className="flex items-center">
-                    <svg
-                      className="animate-spin h-5 w-5 mr-2 text-white"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                        fill="none"
-                      />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8v8h8a8 8 0 01-8 8v-8H4z"
-                      />
-                    </svg>
-                    Generating...
-                  </span>
-                ) : (
-                  <>
-                    <Zap className="h-5 w-5 mr-2" />
-                    Generate Now
-                  </>
-                )}
-              </motion.button>
-              <motion.button
-                onClick={handleReset}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="py-4 px-6 bg-white/10 backdrop-blur-sm text-white font-semibold rounded-xl border border-white/20 hover:bg-white/20 transition-all duration-300"
-              >
-                <RotateCcw className="h-5 w-5 mr-2 inline" />
-                Reset
-              </motion.button>
-            </div>
-
-            {/* Error */}
-            {error && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="p-4 bg-red-500/20 backdrop-blur-sm text-red-200 rounded-xl border border-red-500/30"
-              >
-                {error}
-              </motion.div>
-            )}
-          </div>
-
-          {/* Generated Content */}
-          <AnimatePresence>
-            {generated.titles.length > 0 && (
-              <motion.div
-                initial="hidden"
-                animate="visible"
-                variants={staggerVariants}
-                className="mt-8 pt-6 border-t border-white/20"
-              >
-                <h2 className="text-2xl font-bold text-white mb-8 text-center flex items-center justify-center">
-                  <Sparkles className="h-6 w-6 mr-2 text-blue-400" />
-                  Generated Content
-                </h2>
-                {/* Titles */}
-                <motion.div variants={staggerVariants} className="mb-8">
-                  <h3 className="text-xl font-semibold text-white flex items-center mb-6">
-                    <Sparkles className="h-5 w-5 mr-2 text-cyan-400" />
-                    Titles
-                  </h3>
-                  <div className="space-y-3">
-                    {generated.titles.map((title, index) => (
-                      <motion.div
-                        key={index}
-                        variants={itemVariants}
-                        className="flex items-center justify-between p-4 bg-white/10 backdrop-blur-sm rounded-xl border border-white/10 hover:bg-white/20 transition-all duration-300"
-                      >
-                        <p className="text-white font-medium">
-                          {title}
-                        </p>
-                        <button
-                          onClick={() => handleCopy(title, `title-${index}`)}
-                          className="p-2 text-gray-300 hover:text-blue-300 bg-white/10 backdrop-blur-sm rounded-full border border-white/20 hover:scale-110 transition-all duration-300"
-                        >
-                          {copied[`title-${index}`] ? (
-                            <Check className="h-5 w-5 text-green-500" />
-                          ) : (
-                            <Copy className="h-5 w-5" />
-                          )}
-                        </button>
-                      </motion.div>
-                    ))}
-                  </div>
-                </motion.div>
-
-                {/* Hashtags */}
-                <motion.div variants={staggerVariants} className="mb-8">
-                  <h3 className="text-xl font-semibold text-white flex items-center mb-6">
-                    <Rocket className="h-5 w-5 mr-2 text-blue-400" />
-                    Hashtags
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {generated.hashtags.map((hashtag, index) => (
-                      <motion.span
-                        key={index}
-                        variants={itemVariants}
-                        className="px-4 py-2 bg-gradient-to-r from-blue-500/30 to-cyan-500/30 backdrop-blur-sm text-white rounded-full text-sm flex items-center border border-blue-400/30 hover:scale-105 transition-all duration-300"
-                      >
-                        {hashtag}
-                        <button
-                          onClick={() =>
-                            handleCopy(hashtag, `hashtag-${index}`)
-                          }
-                          className="ml-2 p-1 text-gray-300 hover:text-blue-200 hover:scale-110 transition-all duration-300"
-                        >
-                          {copied[`hashtag-${index}`] ? (
-                            <Check className="h-4 w-4 text-green-500" />
-                          ) : (
-                            <Copy className="h-4 w-4" />
-                          )}
-                        </button>
-                      </motion.span>
-                    ))}
-                  </div>
-                </motion.div>
-
-                {/* Description */}
-                <motion.div variants={staggerVariants}>
-                  <h3 className="text-xl font-semibold text-white flex items-center mb-6">
-                    <FileText className="h-5 w-5 mr-2 text-blue-400" />
-                    Description
-                  </h3>
-                  <motion.div
-                    variants={itemVariants}
-                    className="p-6 bg-white/10 backdrop-blur-sm rounded-xl border border-white/10 relative hover:bg-white/20 transition-all duration-300"
-                  >
-                    <p className="text-white whitespace-pre-line leading-relaxed">
-                      {generated.description}
-                    </p>
-                    <button
-                      onClick={() =>
-                        handleCopy(generated.description, "description")
-                      }
-                      className="absolute top-3 right-3 p-2 text-gray-300 hover:text-blue-300 bg-white/10 backdrop-blur-sm rounded-full border border-white/20 hover:scale-110 transition-all duration-300"
-                    >
-                      {copied["description"] ? (
-                        <Check className="h-5 w-5 text-green-500" />
-                      ) : (
-                        <Copy className="h-5 w-5" />
-                      )}
-                    </button>
-                  </motion.div>
-                </motion.div>
-
-                {/* Export and Save */}
-                <motion.div variants={itemVariants} className="mt-8 space-y-4">
-                  <div className="flex flex-col sm:flex-row gap-4">
-                    <button
-                      onClick={() => {
-                        const content = `# Content Spark Generated Content\n\nTopic: ${
-                          input.topic
-                        }\nPlatform: ${input.platform}\nTone: ${
-                          input.tone
-                        }\n\n### Titles\n${generated.titles
-                          .map((t) => `- ${t}`)
-                          .join("\n")}\n\n### Hashtags\n${generated.hashtags.join(
-                          " "
-                        )}\n\n### Description\n${generated.description}`;
-                        handleCopy(content, "all");
-                      }}
-                      className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-xl flex items-center justify-center font-semibold shadow-lg hover:shadow-xl transition-all duration-300"
-                    >
-                      <Copy className="h-5 w-5 mr-2" />
-                      {copied["all"] ? "Copied!" : "Copy All"}
-                    </button>
-                    <button
-                      onClick={saveDraft}
-                      className="flex-1 px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-xl flex items-center justify-center font-semibold shadow-lg hover:shadow-xl transition-all duration-300"
-                    >
-                      <Save className="h-5 w-5 mr-2" />
-                      {copied["draft"] ? "Saved!" : "Save Draft"}
-                    </button>
-                    <button
-                      onClick={() => {
-                        const content = `# Content Spark Generated Content\n\nTopic: ${
-                          input.topic
-                        }\nPlatform: ${input.platform}\nTone: ${
-                          input.tone
-                        }\n\n### Titles\n${generated.titles
-                          .map((t) => `- ${t}`)
-                          .join("\n")}\n\n### Hashtags\n${generated.hashtags.join(
-                          " "
-                        )}\n\n### Description\n${generated.description}`;
-                        const blob = new Blob([content], { type: "text/plain" });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = `content-${new Date()
-                          .toISOString()
-                          .slice(0, 10)}.md`;
-                        a.click();
-                        URL.revokeObjectURL(url);
-                      }}
-                      className="flex-1 px-6 py-3 bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white rounded-xl flex items-center justify-center font-semibold border border-white/20 transition-all duration-300"
-                    >
-                      <FileText className="h-5 w-5 mr-2" />
-                      Download
-                    </button>
-                  </div>
-                  
-                  {/* View History Button */}
-                  <div className="text-center">
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => navigate('/history')}
-                      className="px-6 py-3 bg-white/5 backdrop-blur-sm text-blue-300 rounded-xl font-semibold border border-blue-400/30 hover:bg-blue-400/10 transition-all duration-300 flex items-center justify-center mx-auto"
-                    >
-                      <History className="h-5 w-5 mr-2" />
-                      View All History & Drafts
-                    </motion.button>
-                  </div>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
-
-          {/* Footer */}
-          <div className={`mt-12 text-center text-sm ${colors.text.muted}`}>
-            <div className="flex items-center justify-center mb-2">
-              <div className="w-6 h-6 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-lg flex items-center justify-center mr-2">
-                <Sparkles className="h-4 w-4 text-white" />
+            <div id="sg-advanced" hidden={!advanced}>
+              <div className="sg-fields">
+                <SelectField name="contentLength" label="Content length" value={input.contentLength} onChange={change} />
+                <div className="sg-field sg-audience">
+                  <label htmlFor="targetAudience">Target audience</label>
+                  <input id="targetAudience" name="targetAudience" placeholder="e.g. First-time creators"
+                    value={input.targetAudience} onChange={change} />
+                </div>
               </div>
-              <span className={`font-semibold ${colors.text.primary}`}>Content Spark</span>
             </div>
-            <p>© {new Date().getFullYear()} Content Spark. All rights reserved. • Powered by Gemini AI</p>
-          </div>
-        </motion.div>
+            <div className="sg-actions">
+              {apiKey && <button className="sg-button sg-primary" type="submit">
+                {isGenerating ? <>Generating… <LoaderCircle className="sg-spin" size={18} /></> : <>Generate now <ArrowRight size={18} /></>}
+              </button>}
+              <button type="button" className={`sg-button${apiKey ? "" : " sg-primary"}`}
+                disabled={saved} onClick={saveBrief}>
+                {saved ? <><Check size={17} />Brief saved</> : <><Save size={17} />Save brief</>}
+              </button>
+              {!result && <button type="button" className="sg-button sg-mobile-example" onClick={openSample}>
+                View example <ArrowRight size={16} />
+              </button>}
+            </div>
+          </fieldset>
+          <p id="sg-mode" role="status" className="sg-note">
+            {saved ? <>Saved in <Link to="/history">History &amp; drafts</Link> on this device. <Link to="/export">Export content</Link></>
+              : apiKey ? "Your topic is sent to Gemini for suggestions as you type."
+              : "Preview mode. Save a brief or view a prewritten example. Live generation needs a Gemini API key."}
+          </p>
+          {input.topic.trim() && !isGenerating && (
+            <Link className="sg-link" to="/calendar" state={{ railwaySchedule: calendarPost }}>
+              Plan in Calendar <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          )}
+          {error && <p id="sg-alert" role="alert" className="sg-error">{error}</p>}
+        </form>
+        <section className="sg-panel" aria-label="Content preview" tabIndex={-1} ref={output} aria-busy={isGenerating}>
+          {isGenerating ? <div className="sg-pending" role="status"><LoaderCircle size={30} className="sg-spin" />Writing your post…</div>
+            : result ? <Output key={preview.sample?.platform} {...preview} onClose={() => { setResult(null); topic.current.focus(); }} />
+            : <ExampleTickets example={example} onOpen={openSample} />}
+        </section>
       </div>
     </div>
   );
-};
-
-export default Generator;
+}

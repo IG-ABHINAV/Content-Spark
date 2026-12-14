@@ -1,0 +1,48 @@
+.cs-mini-railway {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #f6eee6;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+}
+.cs-mini-car[role="button"] {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cs-mini-car:focus-visible { outline: none; }
+.cs-mini-car:focus-visible .cs-mini-focus {
+  stroke: #38241a;
+  stroke-width: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cs-mini-railway[data-focus]:not([data-still]) .cs-mini-world {
+    transition: transform 580ms cubic-bezier(.2, .8, .25, 1);
+  }
+}
+.cs-mini-sign {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cs-mini-sign:focus-visible { outline: 4px solid #352b23; outline-offset: 3px; }
+.cs-mini-sign:is(:hover, :focus-visible) rect:last-of-type {
+  stroke: #a63d1f;
+  stroke-width: 4px;
+}
+@media (width < 620px) {
+  .cs-mini-sign { transform: scale(1.2); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cs-mini-railway:not([data-still]) .cs-mini-room {
+    animation: cs-open-workshop 240ms 270ms ease-out both;
+  }
+  @keyframes cs-open-workshop {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+/* Do not set cropped car labels behind the transparent tools. */
+.cs-mini-railway[data-focus] .cs-mini-car :is(text, .cs-mini-icon) {
+  visibility: hidden;
+}

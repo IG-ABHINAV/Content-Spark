@@ -1,110 +1,34 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowRight, Check, Database, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
-import {
-  Download,
-  FileText,
-  FileSpreadsheet,
-  Database,
-  ArrowLeft,
-  Sparkles
-} from 'lucide-react';
+import './Workstations.css';
 
-const Export = () => {
-  const navigate = useNavigate();
-  const { colors } = useTheme();
-  const [selectedContent, setSelectedContent] = useState([]);
-  const [exportFormat, setExportFormat] = useState('json');
-  const [contentHistory, setContentHistory] = useState([]);
-  const [savedDrafts, setSavedDrafts] = useState([]);
-  const [exportStats, setExportStats] = useState({
-    totalExports: 0,
-    lastExport: null
-  });
+const formats = [
+  { id: 'json', name: 'JSON Data', hint: 'Structured data', icon: Database },
+  { id: 'csv', name: 'CSV Spreadsheet', hint: 'Spreadsheet', icon: FileSpreadsheet },
+  { id: 'txt', name: 'Plain Text', hint: 'Plain text', icon: FileText },
+];
 
-  const exportFormats = [
-    { id: 'json', name: 'JSON Data', icon: <Database className="h-5 w-5" />, description: 'Structured data format' },
-    { id: 'csv', name: 'CSV Spreadsheet', icon: <FileSpreadsheet className="h-5 w-5" />, description: 'Comma-separated values' },
-    { id: 'txt', name: 'Plain Text', icon: <FileText className="h-5 w-5" />, description: 'Simple text file' }
-  ];
+function csvField(value) {
+  // Keep user text inside a single, non-formula cell.
+  const text = String(value);
+  const prefix = /^\s*[=+@-]/.test(text) ? "'" : '';
+  return `"${prefix}${text.replaceAll('"', '""')}"`;
+}
 
-  // Load data on component mount
-  useEffect(() => {
-    loadExportData();
-  }, []);
-
-  const loadExportData = () => {
-    const savedContent = JSON.parse(localStorage.getItem('contentHistory') || '[]');
-    const savedDrafts = JSON.parse(localStorage.getItem('savedDrafts') || '[]');
-    const savedStats = JSON.parse(localStorage.getItem('exportStats') || '{"totalExports": 0, "lastExport": null}');
-
-    setContentHistory(savedContent);
-    setSavedDrafts(savedDrafts);
-    setExportStats(savedStats);
-  };
-
-  const updateExportStats = () => {
-    const newStats = {
-      totalExports: exportStats.totalExports + 1,
-      lastExport: new Date().toISOString()
-    };
-    setExportStats(newStats);
-    localStorage.setItem('exportStats', JSON.stringify(newStats));
-  };
-
-  const handleExport = (format) => {
-    if (selectedContent.length === 0) {
-      alert('Please select content to export');
-      return;
-    }
-
-    const allContent = [...contentHistory, ...savedDrafts];
-    const exportData = selectedContent.map(id => 
-      allContent.find(item => item.id === id)
-    ).filter(Boolean);
-
-    switch (format) {
-      case 'csv':
-        exportToCSV(exportData);
-        break;
-      case 'json':
-        exportToJSON(exportData);
-        break;
-      case 'txt':
-        exportToTXT(exportData);
-        break;
-    }
-
-    updateExportStats();
-  };
-
-  const exportToCSV = (data) => {
+function exportFile(data, format) {
+  if (format === 'csv') {
     const headers = ['Topic', 'Platform', 'Tone', 'Description', 'Hashtags', 'Created', 'Type'];
     const rows = data.map(item => [
-      item.topic || '',
-      item.platform || '',
-      item.tone || '',
-      item.description || '',
-      item.hashtags?.join('; ') || '',
-      new Date(item.createdAt || item.savedAt).toLocaleDateString(),
-      item.type === 'draft' ? 'Draft' : 'Generated'
+      item.topic || '', item.platform || '', item.tone || '', item.description || '',
+      item.hashtags?.join('; ') || '', new Date(item.createdAt || item.savedAt).toLocaleDateString(),
+      item.type === 'draft' ? 'Draft' : 'Generated',
     ]);
-
-    const csvContent = [headers, ...rows]
-      .map(row => row.map(field => `"${field}"`).join(','))
-      .join('\n');
-
-    downloadFile(csvContent, `content-export-${Date.now()}.csv`, 'text/csv');
-  };
-
-  const exportToJSON = (data) => {
-    const jsonContent = JSON.stringify(data, null, 2);
-    downloadFile(jsonContent, `content-export-${Date.now()}.json`, 'application/json');
-  };
-
-  const exportToTXT = (data) => {
-    const content = data.map(item => 
+    return { content: [headers, ...rows].map(row => row.map(csvField).join(',')).join('\n'), mime: 'text/csv' };
+  }
+  if (format === 'txt') {
+    const content = data.map(item =>
       `TOPIC: ${item.topic || 'N/A'}
 PLATFORM: ${item.platform || 'N/A'}
 TONE: ${item.tone || 'N/A'}
@@ -122,191 +46,124 @@ ${'='.repeat(50)}
 
 `
     ).join('');
-    
-    downloadFile(content, `content-export-${Date.now()}.txt`, 'text/plain');
-  };
+    return { content, mime: 'text/plain' };
+  }
+  return { content: JSON.stringify(data, null, 2), mime: 'application/json' };
+}
 
-  const downloadFile = (content, filename, mimeType) => {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+export default function Export() {
+  const { colors } = useTheme();
+  const { state } = useLocation();
+  const [format, setFormat] = useState(() =>
+    formats.find(item => item.id === state?.railwayExport?.format)?.id ?? 'json'
+  );
+  const [items, setItems] = useState([]);
+  const [selection, setSelection] = useState([]);
+  const [stats, setStats] = useState({ totalExports: 0, lastExport: null });
+  const [message, setMessage] = useState('');
 
-  const allContent = [...contentHistory, ...savedDrafts];
+  useEffect(() => {
+    try {
+      const history = JSON.parse(localStorage.getItem('contentHistory') || '[]');
+      const drafts = JSON.parse(localStorage.getItem('savedDrafts') || '[]');
+      const savedStats = JSON.parse(localStorage.getItem('exportStats'));
+      setItems([...history, ...drafts]);
+      if (Number.isFinite(savedStats?.totalExports)) setStats(savedStats);
+    } catch {
+      setMessage('Could not open your saved items. Check browser storage.');
+    }
+  }, []);
 
-  const ContentSelector = () => (
-    <div className={`${colors.card} rounded-xl p-6 border ${colors.border} mb-6`}>
-      <h3 className={`text-xl font-bold ${colors.text.primary} mb-4`}>Select Content to Export</h3>
-      {allContent.length === 0 ? (
-        <div className={`text-center py-8 ${colors.text.secondary}`}>
-          <FileText className="h-12 w-12 mx-auto mb-3 opacity-50" />
-          <p className="text-lg mb-2">No content available to export</p>
-          <p className="text-sm">Create some content first to export it</p>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => navigate('/generator')}
-            className="mt-4 px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-full font-semibold hover:shadow-lg transition-all duration-300 flex items-center justify-center mx-auto"
-          >
-            <Sparkles className="h-5 w-5 mr-2" />
-            Start Creating
-          </motion.button>
+  function changeSelection(indices) {
+    setMessage('');
+    setSelection(indices);
+  }
+
+  function download() {
+    if (!selection.length) return;
+    try {
+      const { content, mime } = exportFile(selection.map(index => items[index]), format);
+      const url = URL.createObjectURL(new Blob([content], { type: mime + ';charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `content-export-${Date.now()}.${format}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setMessage('Could not prepare the file. Try a different format.');
+      return;
+    }
+    const next = { totalExports: stats.totalExports + 1, lastExport: new Date().toISOString() };
+    setStats(next);
+    try {
+      localStorage.setItem('exportStats', JSON.stringify(next));
+      setMessage(`${format.toUpperCase()} download requested. Check your downloads.`);
+    } catch {
+      setMessage('Download requested. This browser could not save the export count.');
+    }
+  }
+
+  return (
+    <div className={`rail-work rail-dispatch ${colors.background}`}>
+      <header className="rw-heading">
+        <h1>Export content</h1>
+        <span className="rw-stamp">{items.length} available</span>
+      </header>
+
+      <fieldset className="rw-formats">
+        <legend>Export format</legend>
+        <div>
+          {formats.map(({ id, name, hint, icon }) => {
+            const Icon = icon;
+            return (
+            <button type="button" key={id} aria-pressed={format === id} aria-label={name}
+              onClick={() => { setFormat(id); setMessage(''); }}>
+              <Icon size={18} aria-hidden="true" />
+              <strong>{id.toUpperCase()}</strong>
+              <span>{hint}</span>
+            </button>
+            );
+          })}
         </div>
-      ) : (
-        <>
-          <div className="max-h-64 overflow-y-auto space-y-2">
-            {allContent.map(item => (
-              <label key={item.id} className={`flex items-center p-3 rounded-lg ${colors.button.secondary} hover:bg-blue-500/10 transition-colors cursor-pointer`}>
-                <input
-                  type="checkbox"
-                  checked={selectedContent.includes(item.id)}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setSelectedContent(prev => [...prev, item.id]);
-                    } else {
-                      setSelectedContent(prev => prev.filter(id => id !== item.id));
-                    }
-                  }}
-                  className="mr-3 w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
-                />
-                <div className="flex-1">
-                  <h4 className={`font-medium ${colors.text.primary}`}>{item.topic || 'Untitled'}</h4>
-                  <p className={`text-sm ${colors.text.secondary}`}>
-                    {item.platform || 'N/A'} • {new Date(item.createdAt || item.savedAt).toLocaleDateString()} • {item.type === 'draft' ? 'Draft' : 'Generated'}
-                  </p>
-                </div>
+      </fieldset>
+
+      <section className="rw-manifest" aria-label="Select content to export">
+        <div className="rw-row">
+          <h2>Contents</h2>
+          {items.length > 0 && <div className="rw-links">
+            <button type="button" onClick={() => changeSelection(items.map((_, i) => i))}>Select all</button>
+            <button type="button" onClick={() => changeSelection([])}>Clear selection</button>
+          </div>}
+        </div>
+        {!items.length ? (
+          <div className="rw-empty">
+            <p>No content available to export.</p>
+            <Link className="rw-button" to="/generator">Create a brief <ArrowRight size={16} /></Link>
+          </div>
+        ) : (
+          <div className="rw-items">
+            {items.map((item, index) => (
+              <label className="rw-item" key={`${item.id}-${index}`}>
+                <input type="checkbox" checked={selection.includes(index)}
+                  onChange={event => changeSelection(event.target.checked
+                    ? [...selection, index] : selection.filter(i => i !== index))} />
+                <span>
+                  <strong dir="auto">{item.topic || item.title || 'Untitled'}</strong>
+                  <small>{item.platform || 'N/A'} · {new Date(item.createdAt || item.savedAt).toLocaleDateString()} · {item.type === 'draft' ? 'Draft' : 'Generated'}</small>
+                </span>
+                {selection.includes(index) && <Check size={16} aria-hidden="true" />}
               </label>
             ))}
           </div>
-          <div className="mt-4 flex gap-2">
-            <button
-              onClick={() => setSelectedContent(allContent.map(item => item.id))}
-              className={`px-4 py-2 ${colors.button.secondary} ${colors.text.primary} rounded-lg hover:bg-blue-500/10 transition-all duration-300 text-sm`}
-            >
-              Select All
-            </button>
-            <button
-              onClick={() => setSelectedContent([])}
-              className={`px-4 py-2 ${colors.button.secondary} ${colors.text.primary} rounded-lg hover:bg-blue-500/10 transition-all duration-300 text-sm`}
-            >
-              Clear Selection
-            </button>
-          </div>
-        </>
-      )}
+        )}
+      </section>
+      <button type="button" className="rw-button rw-primary rw-download" disabled={!selection.length} onClick={download}>
+        <Download size={17} /> Export {selection.length} selected {selection.length === 1 ? 'item' : 'items'}
+      </button>
+      <p className="rw-note" role="status">{message}</p>
+      <p className="rw-note">
+        Total exports: {stats.totalExports} · Last export: {stats.lastExport ? new Date(stats.lastExport).toLocaleDateString() : 'Never'}
+      </p>
     </div>
   );
-
-  return (
-    <div className={`min-h-screen ${colors.background} transition-all duration-500`}>
-      {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className={`${colors.card} border-b ${colors.border} p-6`}
-      >
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center">
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => navigate(-1)}
-              className={`mr-4 p-2 rounded-xl ${colors.button.secondary} ${colors.text.primary} hover:bg-blue-500/10 transition-all duration-300`}
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </motion.button>
-            <div>
-              <h1 className={`text-3xl font-bold ${colors.text.primary}`}>Export Content</h1>
-              <p className={`${colors.text.secondary} mt-1`}>Export your generated content and saved drafts</p>
-            </div>
-          </div>
-        </div>
-      </motion.div>
-
-      <div className="max-w-4xl mx-auto p-6">
-        {/* Export Statistics */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`${colors.card} rounded-xl p-6 border ${colors.border} mb-8`}
-        >
-          <h2 className={`text-xl font-bold ${colors.text.primary} mb-4`}>Export Statistics</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="text-center">
-              <div className="text-3xl font-bold text-blue-400 mb-2">{allContent.length}</div>
-              <div className={`text-sm ${colors.text.secondary}`}>Total Items Available</div>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-green-400 mb-2">{exportStats.totalExports}</div>
-              <div className={`text-sm ${colors.text.secondary}`}>Total Exports</div>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-purple-400 mb-2">
-                {exportStats.lastExport ? new Date(exportStats.lastExport).toLocaleDateString() : 'Never'}
-              </div>
-              <div className={`text-sm ${colors.text.secondary}`}>Last Export</div>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Content Selection */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-        >
-          <ContentSelector />
-        </motion.div>
-
-        {/* Export Formats */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className={`${colors.card} rounded-xl p-6 border ${colors.border}`}
-        >
-          <h3 className={`text-xl font-bold ${colors.text.primary} mb-4`}>Export Format</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            {exportFormats.map(format => (
-              <motion.div
-                key={format.id}
-                whileHover={{ scale: 1.02 }}
-                onClick={() => setExportFormat(format.id)}
-                className={`p-4 rounded-lg border cursor-pointer transition-all duration-300 ${
-                  exportFormat === format.id
-                    ? 'border-blue-500 bg-blue-500/20'
-                    : `${colors.border} ${colors.button.secondary} hover:border-blue-500/50`
-                }`}
-              >
-                <div className="flex items-center mb-2">
-                  <div className={`p-2 rounded-lg ${exportFormat === format.id ? 'bg-blue-500' : 'bg-gray-600'} mr-3`}>
-                    <div className="text-white">{format.icon}</div>
-                  </div>
-                  <h4 className={`font-semibold ${colors.text.primary}`}>{format.name}</h4>
-                </div>
-                <p className={`text-sm ${colors.text.secondary}`}>{format.description}</p>
-              </motion.div>
-            ))}
-          </div>
-          
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => handleExport(exportFormat)}
-            disabled={selectedContent.length === 0}
-            className="w-full px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl font-semibold hover:from-green-600 hover:to-emerald-600 transition-all duration-300 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Download className="h-5 w-5 mr-2" />
-            Export {selectedContent.length} Selected Items
-          </motion.button>
-        </motion.div>
-      </div>
-    </div>
-  );
-};
-
-export default Export;
+}

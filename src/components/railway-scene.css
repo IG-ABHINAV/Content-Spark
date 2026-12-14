@@ -1,0 +1,22 @@
+.rail-model, .rail-model > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rail-model > canvas { pointer-events: none; }
+.rail-model__hit {
+  position: absolute;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 12%;
+  cursor: pointer;
+  min-height: 42px;
+}
+.rail-model__hit:focus-visible {
+  outline: 3px solid #9b2c0e;
+  box-shadow: 0 0 0 6px #fff8e7;
+}
+.rail-model__hit:hover { box-shadow: inset 0 0 0 2px #fffcf399; }
+.rail-model__branch { transform: translate(-50%, -50%); min-width: 42px; }

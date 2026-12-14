@@ -1,32 +1,201 @@
 @import "tailwindcss";
 
-/* Custom Scrollbar Styling */
-::-webkit-scrollbar {
-  width: 12px;
+/* Resolve utility colors on the studio wrapper, not on the document or landing. */
+@theme inline {
+  --color-cs-bg: var(--cs-bg);
+  --color-cs-card: var(--cs-card);
+  --color-cs-subtle: var(--cs-subtle);
+  --color-cs-hover: var(--cs-hover);
+  --color-cs-line: var(--cs-line);
+  --color-cs-field: var(--cs-field);
+  --color-cs-ink: var(--cs-ink);
+  --color-cs-secondary: var(--cs-secondary);
+  --color-cs-muted: var(--cs-muted);
+  --color-cs-ember: var(--cs-ember);
+  --color-cs-accent: var(--cs-accent);
+  --color-cs-success: var(--cs-success);
+  --color-cs-warning: var(--cs-warning);
+  --color-cs-error: var(--cs-error);
+  --shadow-cs-panel: var(--cs-panel);
+  --shadow-cs-lift: var(--cs-lift);
+  --shadow-cs-key: inset 0 1px 0 #ffffff29, 0 2px 0 #672511, 0 4px 8px #33170e1a;
 }
 
-::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.8);
-  border-radius: 10px;
+.cs-studio-light {
+  color-scheme: light;
+  --cs-bg: #f5f1e9;
+  --cs-card: #fffdf8;
+  --cs-subtle: #eee7dc;
+  --cs-hover: #e7dece;
+  --cs-line: #dbd0c1;
+  --cs-field: #8d7e70;
+  --cs-ink: #211b17;
+  --cs-secondary: #51473d;
+  --cs-muted: #6b5e52;
+  --cs-accent: #a63d1f;
+  --cs-success: #255f41;
+  --cs-warning: #7d4808;
+  --cs-error: #9b2932;
+  --cs-panel: 0 1px 2px #3421100a, 0 5px 14px #34211006;
+  --cs-lift: 0 2px 4px #3421100a, 0 9px 24px #34211012;
 }
 
-::-webkit-scrollbar-thumb {
-  background: linear-gradient(135deg, #3b82f6, #06b6d4);
-  border-radius: 10px;
-  border: 2px solid rgba(15, 23, 42, 0.8);
+.cs-studio-dark {
+  color-scheme: dark;
+  --cs-bg: #211b17;
+  --cs-card: #2d2620;
+  --cs-subtle: #372e27;
+  --cs-hover: #40352d;
+  --cs-line: #52453b;
+  --cs-field: #a18f80;
+  --cs-ink: #f5f1e9;
+  --cs-secondary: #dfd4c7;
+  --cs-muted: #c7b9ab;
+  --cs-accent: #ffad8c;
+  --cs-success: #94d9ad;
+  --cs-warning: #ffce85;
+  --cs-error: #ffa5a2;
+  --cs-panel: inset 0 1px 0 #ffffff08, 0 3px 8px #100a0726;
+  --cs-lift: inset 0 1px 0 #ffffff0d, 0 7px 20px #100a0740;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(135deg, #2563eb, #0891b2);
+.cs-studio {
+  --cs-ember: #a63d1f;
+  background-color: var(--cs-bg);
+  color: var(--cs-ink);
+  accent-color: var(--cs-accent);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  scrollbar-color: var(--cs-field) var(--cs-bg);
+
+  /* Older studio controls still use the original blue-to-cyan utilities. */
+  --color-blue-200: var(--cs-ink);
+  --color-blue-300: var(--cs-accent);
+  --color-blue-400: var(--cs-accent);
+  --color-blue-500: #af472a;
+  --color-blue-600: var(--cs-ember);
+  --color-blue-700: #872e17;
+  --color-cyan-300: var(--cs-accent);
+  --color-cyan-400: var(--cs-accent);
+  --color-cyan-500: var(--cs-ember);
+  --color-cyan-600: #943218;
+  --color-cyan-700: #762511;
+  --color-gray-300: var(--cs-secondary);
+  --color-gray-400: var(--cs-muted);
+  --color-green-400: var(--cs-success);
+  --color-red-300: var(--cs-error);
+  --color-red-400: var(--cs-error);
+  --color-orange-400: var(--cs-warning);
+  --color-yellow-400: var(--cs-warning);
 }
 
-/* Firefox scrollbar */
-html {
-  scrollbar-width: thin;
-  scrollbar-color: #3b82f6 rgba(15, 23, 42, 0.8);
+.cs-studio-light {
+  --color-purple-400: #734b78;
+  --color-green-500: #267049;
+  --color-emerald-500: #17613e;
 }
 
-/* Smooth scrolling */
-html {
-  scroll-behavior: smooth;
+.cs-studio :is(.text-blue-500, .text-blue-600) {
+  color: var(--cs-accent);
+}
+
+.cs-studio :is(a, button, input, textarea, select, [tabindex]):not([tabindex="-1"]) {
+  scroll-margin-block-start: 5rem;
+}
+
+.cs-studio :focus-visible:not([tabindex="-1"]) {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 3px;
+}
+
+.cs-studio :where(button:enabled, select:enabled) {
+  cursor: pointer;
+}
+
+.cs-studio :where(input, select, textarea) {
+  max-inline-size: 100%;
+}
+
+.cs-studio :where(input, textarea)::placeholder {
+  color: var(--cs-muted);
+  opacity: 1;
+}
+
+/* The original history filters and cards were white-on-glass, even in light mode. */
+main .cs-studio :is(.bg-white\/10, .bg-white\/5).backdrop-blur-sm {
+  color: var(--cs-ink);
+  background-color: var(--cs-card);
+  border-color: var(--cs-line);
+}
+
+main .cs-studio :is(input, select).bg-white\/10 {
+  border-color: var(--cs-field);
+}
+
+main .cs-studio :is(.bg-white\/10, .bg-white\/5) :is(h2, h3).text-white {
+  color: var(--cs-ink);
+}
+
+main .cs-studio .shadow-cs-panel.rounded-full.p-1\.5 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  box-shadow: var(--cs-panel);
+}
+
+main .cs-studio :is(h1, h2, h3, p) {
+  overflow-wrap: anywhere;
+}
+
+main .cs-studio h1 {
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+@media (width < 64rem) {
+  /* Stack the legacy page heading and its actions rather than clipping filters. */
+  main .cs-studio :is(.max-w-7xl.flex.justify-between, .max-w-7xl > .flex.justify-between.mb-8),
+  main .cs-studio .flex.gap-4:has(> :is(select, button)) {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+}
+
+@media (width < 40rem) {
+  main .cs-studio :is(.p-6, .p-8) {
+    padding: 1rem;
+  }
+
+  main .cs-studio .grid-cols-7 {
+    gap: 0.25rem;
+  }
+
+  main .cs-studio .grid-cols-7 > .aspect-square {
+    padding: 0.2rem;
+    min-height: 3rem;
+  }
+
+  main .cs-studio :is(.flex, .grid) > * {
+    min-width: 0;
+  }
+
+  main .cs-studio .rounded-full.p-1\.5 > button {
+    padding-inline: 0.65rem;
+  }
+
+  main .cs-studio h1 {
+    font-size: clamp(1.5rem, 7vw, 2rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-studio,
+  .cs-studio *,
+  .cs-studio *::before,
+  .cs-studio *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,0 +1,312 @@
+.spark-landing {
+  --spark-ink: #251c1f;
+  --spark-ember: #c9350d;
+  --spark-halo: 0 1px 3px #fff7ea, 0 0 10px #fff4e6c9, 0 0 24px #fff4e68c;
+  position: relative;
+  isolation: isolate;
+  color: var(--spark-ink);
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.45;
+}
+
+.spark-skip {
+  position: fixed;
+  z-index: 100;
+  inset: 1rem auto auto 1rem;
+  transform: translateY(-200%);
+  border-radius: .6rem;
+  padding: .7rem 1rem;
+  background: #251c1f;
+  color: #fffaf1;
+}
+.spark-skip:focus { transform: none; }
+
+/* The workspace viewport belongs to the railway. The palette on a tool
+   provides its text and controls, never a second page behind the train. */
+.spark-tool.cs-studio,
+.spark-tool > .cs-studio {
+  min-height: 0;
+  min-width: 0;
+  background-color: transparent;
+}
+.spark-tool-message {
+  padding: 1rem;
+  font-weight: 600;
+}
+.spark-tool-message a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+/* The railway alone sizes and paints the page. Even on phones, these
+   controls sit inside the landscape instead of reserving any vertical space. */
+.spark-mast, .spark-intro {
+  position: absolute;
+  pointer-events: none;
+  text-shadow: var(--spark-halo);
+}
+.spark-mast { z-index: 4; }
+.spark-intro { z-index: 2; }
+:where(.spark-mast, .spark-intro) :is(button, a, select) {
+  pointer-events: auto;
+  cursor: pointer;
+  text-decoration: none;
+}
+:where(.spark-mast, .spark-intro) :is(button, a, select):focus-visible {
+  outline: 3px solid var(--spark-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px #fff9efbd;
+}
+.spark-hero:has([data-interior="true"]) :is(.spark-mast, .spark-intro) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.spark-mast {
+  inset: env(safe-area-inset-top, 0px) 4.5% auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  min-height: clamp(68px, 10dvh, 105px);
+}
+.spark-brand {
+  display: inline-flex;
+  color: inherit;
+  min-height: 44px;
+  justify-self: start;
+  align-items: center;
+  gap: .2em;
+  font-size: clamp(1.15rem, 2.25vw, 2.4rem);
+  line-height: 1.2;
+  font-weight: 760;
+  letter-spacing: -.055em;
+  white-space: nowrap;
+}
+.spark-brand svg {
+  width: 1.52em;
+  height: 1.52em;
+  filter: drop-shadow(0 0 4px #fff8eb);
+}
+
+.spark-menu { display: none; }
+.spark-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.1vw, 44px);
+  font-size: clamp(.875rem, 1.14vw, 1.23rem);
+  font-weight: 580;
+  letter-spacing: -.025em;
+  white-space: nowrap;
+}
+.spark-links a,
+.spark-toggle,
+.spark-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.spark-action {
+  width: fit-content;
+  padding: 0 1.43em;
+  min-height: max(44px, 3em);
+  border-radius: .73em;
+  gap: .82em;
+  font-size: clamp(.94rem, min(1.56vw, 2.5dvh), 1.4rem);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -.024em;
+  white-space: nowrap;
+  text-shadow: none;
+  background: var(--spark-ember);
+  color: #fff;
+  box-shadow: inset 0 1px 0 #ffffff35, 0 2px 4px #6d2e0f24;
+}
+.spark-open {
+  font-size: clamp(.875rem, 1.21vw, 1.25rem);
+  min-height: max(44px, 2.86em);
+  padding-inline: 1.5em;
+}
+.spark-intro {
+  top: max(94px, 16.5%);
+  left: 5.6%;
+  width: 48%;
+}
+.spark-intro h1 {
+  font-size: min(5vw, 7.5dvh);
+  font-weight: 815;
+  letter-spacing: -.058em;
+  line-height: 1.01;
+  margin-left: -.045em;
+}
+.spark-intro h1 span { display: block; }
+.spark-intro p {
+  font-size: clamp(1rem, min(1.52vw, 2.45dvh), 1.45rem);
+  letter-spacing: -.028em;
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+.spark-pitch p {
+  width: min(77%, 23em);
+  margin: min(1.45vw, 2.25dvh) 0 min(1.9vw, 2.95dvh);
+  font-weight: 500;
+}
+.spark-missing p {
+  margin-block: 1em;
+  max-width: 24em;
+  font-weight: 550;
+}
+.spark-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 1.75vw, 30px);
+}
+.spark-create svg { width: 1.18em; height: 1.18em; }
+.spark-toggle {
+  gap: .5em;
+  font-weight: 680;
+  font-size: clamp(.875rem, min(1.22vw, 2dvh), 1.13rem);
+  letter-spacing: -.018em;
+  text-shadow: inherit;
+}
+
+/* Alternative introduction: channel-specific examples projected against
+   the same landscape. No dialog backdrop, panel or duplicate footer. */
+.spark-intro[data-sample="true"] { top: max(76px, 11%); }
+.spark-example { width: min(92%, 32rem); }
+.spark-example h1 {
+  font-size: clamp(1.75rem, min(3.8vw, 6.5dvh), 4rem);
+  margin-bottom: .2em;
+}
+.spark-example p, .spark-copy {
+  font-size: clamp(.93rem, min(1.3vw, 2.1dvh), 1.16rem);
+  font-weight: 530;
+}
+.spark-choices {
+  display: flex;
+  gap: 1.4rem;
+  margin-block: .4rem;
+}
+.spark-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.spark-choice select {
+  appearance: none;
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  padding-right: 20px;
+  font-weight: 720;
+  font-size: .94rem;
+  text-shadow: inherit;
+}
+.spark-choice svg { position: absolute; right: 0; }
+.spark-copy {
+  max-width: min(39vw, 29em);
+  min-height: 4.35em;
+  letter-spacing: -.02em;
+  line-height: 1.45;
+}
+.spark-copy ol {
+  list-style: decimal inside;
+  font-variant-numeric: tabular-nums;
+}
+.spark-try {
+  margin-top: min(1.2vw, 2dvh);
+  font-size: .92rem;
+}
+
+@media (hover: hover) {
+  .spark-action:hover { background: #a52908; }
+  .spark-links a:hover, .spark-toggle:hover, .spark-choice select:hover {
+    text-decoration: underline;
+    text-underline-offset: .3em;
+  }
+  .spark-action:hover svg { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spark-mast, .spark-intro { transition: opacity .19s, visibility .19s; }
+  .spark-action { transition: background-color .18s; }
+  .spark-action svg { transition: transform .18s ease; }
+}
+
+/* In portrait the masthead action is already within reach. Don't duplicate
+   it below the heading; keep the track and all four cars in the open. */
+@media (width < 900px) {
+  .spark-mast {
+    display: grid;
+    min-height: 62px;
+    grid-template-columns: 1fr auto auto;
+    grid-template-areas: "brand action menu";
+    column-gap: 10px;
+  }
+  .spark-brand { grid-area: brand; }
+  .spark-open { grid-area: action; }
+  .spark-menu {
+    grid-area: menu;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -9px;
+    filter: drop-shadow(0 0 3px #fff2de);
+  }
+  .spark-links {
+    display: none;
+    position: absolute;
+    inset: calc(100% + 10px) 0 auto;
+    max-width: 420px;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 20px;
+    font-size: 1.12rem;
+    font-weight: 720;
+  }
+  .spark-links[data-expanded="true"] { display: grid; }
+  .spark-links a { min-height: 46px; justify-content: start; }
+  .spark-hero:has(.spark-links[data-expanded="true"]) .spark-intro { visibility: hidden; opacity: 0; }
+  .spark-intro {
+    top: calc(max(73px, 9%) + env(safe-area-inset-top, 0px));
+    left: 5%;
+    width: 90%;
+  }
+  .spark-intro h1 { font-size: clamp(1.75rem, min(8.7vw, 4.65dvh), 3.3rem); }
+  .spark-pitch p {
+    width: min(96%, 26em);
+    font-size: clamp(.91rem, min(3.8vw, 2dvh), 1.1rem);
+    margin: 11px 0 0;
+    line-height: 1.33;
+  }
+  .spark-create { display: none; }
+  .spark-intro[data-sample="true"] { top: calc(60px + env(safe-area-inset-top, 0px)); }
+  .spark-example { width: min(100%, 26rem); }
+  .spark-example h1 { font-size: 1.7rem; }
+  .spark-example p, .spark-copy { font-size: .9rem; }
+  .spark-copy { max-width: 100%; min-height: 4em; line-height: 1.35; }
+  .spark-choices { margin: 0; }
+  .spark-choice select { font-size: .87rem; }
+  .spark-try { font-size: .85rem; margin-top: 10px; }
+}
+@media (width < 451px) {
+  .spark-mast { gap: 5px; }
+  .spark-brand { font-size: 1.08rem; }
+  .spark-open { font-size: .8rem; padding-inline: 11px; }
+}
+@media (width < 355px) {
+  .spark-brand { font-size: 1rem; }
+  .spark-open { padding-inline: 8px; font-size: .75rem; }
+  .spark-mast { column-gap: 3px; }
+  .spark-choices { gap: .8rem; }
+}
+@media (width < 900px) and (height < 760px) {
+  .spark-pitch p, .spark-example > p { display: none; }
+  .spark-intro[data-sample="true"] .spark-toggle { min-height: 40px; }
+  .spark-copy { min-height: 0; font-size: .85rem; }
+  .spark-copy p { font-size: inherit; }
+}

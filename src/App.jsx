@@ -1,55 +1,76 @@
-import React, { useEffect } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
-import { ThemeProvider } from "./contexts/ThemeContext";
-import { useTheme } from "./contexts/ThemeContext";
-import Navigation from "./components/Navigation";
+import { Component, lazy, Suspense, useEffect } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import Landing from './pages/Landing';
-import Generator from './pages/Generator';
-import ContentHistory from './pages/ContentHistory';
-import Calendar from './pages/Calendar';
-import Suggestions from './pages/Suggestions';
-import Templates from './pages/Templates';
-import ContentInsights from './pages/ContentInsights';
-import Export from './pages/Export';
-import NotFound404 from "./pages/NotFound404";
-import { sendVisitorLog } from './utils/visitorTracker';
 
-const AppContent = () => {
-  const location = useLocation();
+const stations = new Map([
+  ['/suggestions', { name: 'Idea', Tool: lazy(() => import('./pages/Suggestions')) }],
+  ['/generator', { name: 'Draft', Tool: lazy(() => import('./pages/Generator')) }],
+  ['/calendar', { name: 'Schedule', Tool: lazy(() => import('./pages/Calendar')) }],
+  ['/export', { name: 'Export', Tool: lazy(() => import('./pages/Export')) }],
+  ['/templates', { name: 'Templates', Tool: lazy(() => import('./pages/Templates')) }],
+  ['/history', { name: 'Depot', Tool: lazy(() => import('./pages/ContentHistory')) }],
+  ['/insights', { name: 'Signal Tower', Tool: lazy(() => import('./pages/ContentInsights')) }],
+]);
+
+// A failed tool import or rendering error must not take the train down with it.
+class ToolBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div role="alert" className="spark-tool-message">
+        <p>We couldn’t open this workspace.</p>
+        <Link to="/">Back to the train</Link>
+      </div>
+    );
+  }
+}
+
+function Railway() {
+  const { pathname, search, hash, state } = useLocation();
   const { colors } = useTheme();
-  const isLandingPage = location.pathname === '/';
+  const path = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  const station = stations.get(path);
+  const Tool = station?.Tool;
+  const legacyInsights = path === '/analytics';
+  const notFound = path !== '/' && !station && !legacyInsights;
+  const title = station?.name ?? (notFound ? 'Station not found' : 'Timeline Railway');
 
-  return (
-    <div className={`min-h-screen ${colors.background}`}>
-      {!isLandingPage && <Navigation />}
-      <main className={`${!isLandingPage ? 'min-h-[calc(100vh-4rem)]' : 'min-h-screen'} w-full`}>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/generator" element={<Generator />} />
-          <Route path="/history" element={<ContentHistory />} />
-          <Route path="/calendar" element={<Calendar />} />
-          <Route path="/suggestions" element={<Suggestions />} />
-          <Route path="/templates" element={<Templates />} />
-          <Route path="/insights" element={<ContentInsights />} />
-          <Route path="/export" element={<Export />} />
-          <Route path="*" element={<NotFound404 />} />
-        </Routes>
-      </main>
-    </div>
-  );
-};
-
-function App() {
-  // Track visitor on app mount (client-side only)
   useEffect(() => {
-    sendVisitorLog();
-  }, []);
+    document.title = `${title} | Content Spark`;
+  }, [title]);
+
+  // Keep the scene above the only route-dependent boundary. Query parameters
+  // and history state stay on the original router entry for each workflow.
+  const routeTool = Tool ? (
+    <div className={`spark-tool ${colors.background}`}>
+      <ToolBoundary key={path}>
+        <Suspense fallback={<p role="status" className="spark-tool-message">Opening {station.name}…</p>}>
+          <Tool />
+        </Suspense>
+      </ToolBoundary>
+    </div>
+  ) : null;
 
   return (
-    <ThemeProvider>
-      <AppContent />
-    </ThemeProvider>
+    <div className="app-landing">
+      {legacyInsights && <Navigate replace to={{ pathname: '/insights', search, hash }} state={state} />}
+      <a href="#main-content" className="spark-skip">Skip to content</a>
+      <Landing routeTool={routeTool} notFound={notFound} />
+    </div>
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <ThemeProvider>
+      <Railway />
+    </ThemeProvider>
+  );
+}

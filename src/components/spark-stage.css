@@ -1,0 +1,269 @@
+.cs-rail {
+  --rail-ink: #2b2121;
+  --rail-red: #bc320e;
+  --rail-contrast: 0 1px 2px #1d1108, 0 1px 4px #251308, 0 0 10px #211204bd;
+  position: relative;
+  color: var(--rail-ink);
+  height: max(610px, 100vh);
+  height: max(610px, 100dvh);
+  isolation: isolate;
+}
+
+.cs-rail__viewport { position: relative; height: 100%; }
+.cs-rail__scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Keep real tools over the same camera. No route-level backdrop or dock. */
+.cs-rail__room-actions {
+  position: absolute;
+  z-index: 1;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(4vw, env(safe-area-inset-left));
+  display: flex;
+  gap: 10px;
+  color: #fffaf2;
+}
+
+.cs-rail__room-actions button,
+.cs-rail__play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  border-radius: 50%;
+}
+.cs-rail__room-actions .cs-rail__back {
+  gap: .5em;
+  border-radius: 10px;
+  text-shadow: var(--rail-contrast);
+  font-size: .94rem;
+  font-weight: 680;
+}
+
+.cs-rail__orbit {
+  position: absolute;
+  inset: 70px auto 84px 3.5%;
+  width: min(39%, 640px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 12px;
+}
+.cs-rail__orbit span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  font-size: .82rem;
+  font-weight: 650;
+  color: #fffaf2;
+  text-shadow: var(--rail-contrast);
+}
+.cs-rail__orbit input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+.cs-rail__orbit input:active { cursor: grabbing; }
+
+.cs-rail__workspace {
+  position: absolute;
+  inset: max(42px, env(safe-area-inset-top)) max(3vw, env(safe-area-inset-right)) auto auto;
+  width: clamp(395px, 49vw, 760px);
+  max-height: calc(100% - 140px);
+  overflow: auto;
+  padding: 6px 9px 18px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #59351b9e transparent;
+  overflow-wrap: anywhere;
+  scroll-padding-block: 12px;
+  border-radius: 8px;
+}
+.cs-rail__workspace[data-ready="false"] {
+  visibility: hidden;
+  opacity: 0;
+}
+.cs-rail__workspace .spark-tool.cs-studio { background: transparent; }
+.cs-rail :is(a, button:not(:disabled)) { cursor: pointer; }
+
+/* The railway continues all the way under the controls. Only the individual
+   targets receive pointer events, so links on the artwork remain usable. */
+.cs-rail__dock {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  padding: 0 max(4vw, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
+  pointer-events: none;
+  color: #fffaf2;
+}
+
+.cs-rail__board,
+.cs-rail__stops,
+.cs-rail__branches,
+.cs-rail__branches a,
+.cs-rail__stops button {
+  display: flex;
+  align-items: center;
+}
+
+.cs-rail__board {
+  max-width: 1480px;
+  margin-inline: auto;
+  gap: clamp(16px, 2.7vw, 44px);
+  letter-spacing: -.02em;
+  text-shadow: var(--rail-contrast);
+}
+
+.cs-rail__prompt:empty { display: none; }
+
+.cs-rail__play {
+  border: 1px solid #fff7e695;
+  background: transparent;
+  box-shadow: 0 1px 6px #14090363, inset 0 0 6px #1409034a;
+  color: inherit;
+}
+
+.cs-rail__stops { gap: clamp(16px, 2.7vw, 44px); }
+.cs-rail__branches { margin-left: auto; gap: clamp(16px, 2.2vw, 40px); }
+.cs-rail__dock :is(button, a) {
+  pointer-events: auto;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  text-shadow: inherit;
+}
+
+.cs-rail__stops button,
+.cs-rail__branches a {
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  font-size: clamp(.9rem, 1.22vw, 1.06rem);
+  font-weight: 650;
+  white-space: nowrap;
+  color: inherit;
+  border-radius: 6px;
+}
+
+.cs-rail__stops button span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #fff7e6;
+  box-shadow: 0 1px 4px #29100080;
+}
+
+.cs-rail__stops [data-active="true"] span {
+  background: #ff8a48;
+  box-shadow: 0 0 0 3px #ff985932, 0 0 13px #fe5a1a;
+}
+
+.cs-rail__branches a {
+  font-size: clamp(.83rem, 1.04vw, .98rem);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cs-rail__room-actions svg, .cs-rail__orbit svg, .cs-rail__play svg, .cs-rail__branches a svg {
+  filter: drop-shadow(0 1px 1px #211100) drop-shadow(0 1px 3px #211100b8);
+}
+
+.cs-rail__status {
+  inset: 0 auto auto 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.cs-rail__orbit:has(input:focus-visible),
+.cs-rail :is(.cs-rail__workspace, .cs-rail__room-actions button, .cs-rail__dock button, .cs-rail__dock a):focus-visible {
+  outline: 3px solid #fff8e8;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #742508;
+}
+
+.cs-rail__branches a[aria-current="page"] { color: #ffc18c; }
+@media (hover: hover) {
+  .cs-rail__stops button:hover, .cs-rail__branches a:hover { color: #ffc298; }
+  .cs-rail__room-actions button:hover { color: #ffc298; }
+  .cs-rail__play:hover { background: #a73b13a8; }
+}
+
+@media (width < 900px) {
+  .cs-rail {
+    height: max(690px, 100vh);
+    height: max(690px, 100dvh);
+  }
+  .cs-rail__room-actions {
+    inset: max(8px, env(safe-area-inset-top)) 4% auto;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .cs-rail__room-actions button { pointer-events: auto; }
+  .cs-rail__orbit {
+    inset: max(52px, env(safe-area-inset-top)) 4% auto;
+    width: auto;
+    height: calc(30% - 52px);
+    min-height: 60px;
+    justify-content: flex-end;
+    align-items: flex-start;
+  }
+  .cs-rail__orbit span { padding-right: 3px; font-size: .72rem; }
+  .cs-rail__workspace {
+    inset: auto 0 calc(94px + max(10px, env(safe-area-inset-bottom)));
+    width: min(92%, 640px);
+    margin-inline: auto;
+    height: min(max(385px, 55%), calc(70% - 94px - max(10px, env(safe-area-inset-bottom))));
+    max-height: none;
+    padding: 5px 4px 16px;
+  }
+  .cs-rail__dock {
+    padding: 0 max(4vw, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
+  }
+  .cs-rail__board {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 clamp(10px, 3vw, 28px);
+    max-width: 550px;
+  }
+  .cs-rail__stops { justify-content: space-between; gap: 2px; }
+  .cs-rail__prompt:empty + .cs-rail__stops { grid-column: 1 / -1; }
+  .cs-rail__stops button { font-size: clamp(.8rem, 3.35vw, .95rem); gap: 4px; }
+  .cs-rail__stops button span { width: 9px; height: 9px; border-width: 1.5px; }
+  .cs-rail__branches {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    margin: 0;
+    gap: 4px;
+  }
+  .cs-rail__branches a { font-size: clamp(.76rem, 3.4vw, .86rem); gap: 5px; }
+}
+
+@media (width < 410px) {
+  .cs-rail__stops button { flex-direction: column; gap: 2px; }
+  .cs-rail__branches a svg { width: 15px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cs-rail__workspace[data-ready="true"] { animation: cs-workspace-in .28s ease-out; }
+  @keyframes cs-workspace-in {
+    from { opacity: 0; translate: 0 12px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}

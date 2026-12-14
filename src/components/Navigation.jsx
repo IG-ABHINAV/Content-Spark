@@ -1,182 +1,125 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import {
+  BarChart3,
+  Calendar,
+  Download,
+  FileText,
+  History,
+  Home,
+  Lightbulb,
+  Menu,
+  PenLine,
+  X,
+} from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import ThemeToggle from './ThemeToggle';
-import {
-  Sparkles,
-  History,
-  Calendar,
-  FileText,
-  Lightbulb,
-  BarChart3,
-  Download,
-  Home,
-} from 'lucide-react';
+import './Navigation.css';
 
-const Navigation = () => {
-  const navigate = useNavigate();
+const pages = [
+  { path: '/generator', label: 'Generator', icon: PenLine },
+  { path: '/history', label: 'History', icon: History },
+  { path: '/calendar', label: 'Calendar', icon: Calendar },
+  { path: '/templates', label: 'Templates', icon: FileText },
+  { path: '/suggestions', label: 'Suggestions', icon: Lightbulb },
+  { path: '/insights', label: 'Insights', icon: BarChart3 },
+  { path: '/export', label: 'Export', icon: Download },
+  { path: '/', label: 'Home', icon: Home },
+];
+
+export default function Navigation() {
+  const { isDarkMode } = useTheme();
   const location = useLocation();
-  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const group = useRef(null);
+  const trigger = useRef(null);
+  const current = pages.find(({ path }) => path === location.pathname)?.label;
 
-  const navItems = [
-    { 
-      path: '/history', 
-      label: 'History', 
-      icon: History 
-    },
-    { 
-      path: '/calendar', 
-      label: 'Calendar', 
-      icon: Calendar 
-    },
-    { 
-      path: '/templates', 
-      label: 'Templates', 
-      icon: FileText 
-    },
-    { 
-      path: '/suggestions', 
-      label: 'Suggestions', 
-      icon: Lightbulb 
-    },
-    { 
-      path: '/insights', 
-      label: 'Insights', 
-      icon: BarChart3 
-    },
-    { 
-      path: '/export', 
-      label: 'Export', 
-      icon: Download 
-    }
-  ];
+  useEffect(() => {
+    setOpen(false);
+  }, [location.key]);
 
-  const isActive = (path) => location.pathname === path;
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const close = () => setOpen(false);
+    const closeOutside = (event) => {
+      if (!group.current?.contains(event.target)) close();
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        close();
+        trigger.current?.focus();
+      }
+    };
+
+    desktop.addEventListener('change', close);
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      desktop.removeEventListener('change', close);
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
 
   return (
-    <motion.nav
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6 }}
-      className={`sticky top-0 z-50 ${colors.nav.background} border-b ${colors.nav.border} px-4 sm:px-6 lg:px-8`}
-    >
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo and Brand */}
-          <motion.div
-            whileHover={{ scale: 1.02 }}
-            onClick={() => navigate('/')}
-            className="flex items-center space-x-3 cursor-pointer"
-          >
-            <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center shadow-lg">
-              <Sparkles className="h-6 w-6 text-white" />
-            </div>
-            <span className={`text-xl font-bold ${colors.text.primary}`}>
-              Content Spark
-            </span>
-          </motion.div>
-
-          {/* Navigation Items */}
-          <div className="hidden lg:flex items-center space-x-1">
-            {navItems.map(({ path, label, icon: Icon }) => (
-              <motion.button
-                key={path}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => navigate(path)}
-                className={`relative px-4 py-2 rounded-xl font-medium transition-all duration-300 flex items-center space-x-2 ${
-                  isActive(path)
-                    ? `${colors.nav.itemActive} shadow-sm`
-                    : colors.nav.item
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span className="text-sm">{label}</span>
-                
-                {isActive(path) && (
-                  <motion.div
-                    layoutId="activeTab"
-                    className="absolute inset-0 rounded-xl border"
-                    style={{
-                      borderColor: 'rgb(59 130 246 / 0.5)'
-                    }}
-                    initial={false}
-                    transition={{
-                      type: "spring",
-                      stiffness: 500,
-                      damping: 30
-                    }}
-                  />
-                )}
-              </motion.button>
+    <nav className="studio-nav" aria-label="Studio" data-mode={isDarkMode ? 'dark' : 'light'}>
+      <div className="studio-nav__bar">
+        <Link className="studio-nav__brand" to="/" aria-label="Content Spark home">
+          <svg viewBox="0 0 40 40" width="36" height="36" fill="currentColor" aria-hidden="true">
+            {Array.from({ length: 8 }, (_, i) => (
+              <path key={i} transform={`rotate(${i * 45 + 12} 20 20)`} d="M17.7 1h6l-1.9 15.2L20 21l-2.2-4.8Z" />
             ))}
-          </div>
+          </svg>
+          Content Spark
+        </Link>
 
-          {/* Right Side Actions */}
-          <div className="flex items-center space-x-3">
-            {/* Mobile Menu Button */}
-            <div className="lg:hidden">
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className={`p-2 rounded-xl ${colors.button.secondary} ${colors.button.secondaryHover} transition-all duration-300`}
-              >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </motion.button>
-            </div>
+        <div className="studio-nav__group" ref={group}>
+          <button
+            type="button"
+            ref={trigger}
+            className="studio-nav__trigger"
+            aria-controls={menuId}
+            aria-expanded={open}
+            aria-label={`${open ? 'Close' : 'Open'} menu${current ? `, current page: ${current}` : ''}`}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <span>{current || 'Menu'}</span>
+            {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          </button>
 
-            {/* Theme Toggle */}
-            <ThemeToggle />
-
-            {/* Home/Generator Button */}
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => navigate(location.pathname === '/' ? '/generator' : '/')}
-              className={`px-4 py-2 ${colors.button.primary} ${colors.button.primaryHover} rounded-xl font-semibold transition-all duration-300 flex items-center space-x-2 text-sm`}
-            >
-              {location.pathname === '/' ? (
-                <>
-                  <Sparkles className="h-4 w-4" />
-                  <span>Generate</span>
-                </>
-              ) : (
-                <>
-                  <Home className="h-4 w-4" />
-                  <span>Home</span>
-                </>
-              )}
-            </motion.button>
-          </div>
+          <ul id={menuId} className="studio-nav__pages" data-open={open}>
+            {pages.map((page) => (
+              <li key={page.path}>
+                <NavLink
+                  to={page.path}
+                  end
+                  className={page.path === '/' ? 'studio-nav__home' : 'studio-nav__link'}
+                  aria-label={page.label}
+                  title={page.path === '/' ? page.label : undefined}
+                  onClick={() => {
+                    if (open) {
+                      setOpen(false);
+                      trigger.current?.focus();
+                    }
+                  }}
+                >
+                  <page.icon size={17} aria-hidden="true" />
+                  <span>{page.label}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
         </div>
 
-        {/* Mobile Navigation Menu */}
-        <div className="lg:hidden border-t border-gray-200/10 mt-2 pt-2">
-          <div className="flex flex-wrap gap-2 pb-4">
-            {navItems.map(({ path, label, icon: Icon }) => (
-              <motion.button
-                key={path}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => navigate(path)}
-                className={`px-3 py-2 rounded-lg font-medium transition-all duration-300 flex items-center space-x-2 text-xs ${
-                  isActive(path)
-                    ? `${colors.nav.itemActive} shadow-sm`
-                    : colors.nav.item
-                }`}
-              >
-                <Icon className="h-3 w-3" />
-                <span>{label}</span>
-              </motion.button>
-            ))}
-          </div>
+        <div className="studio-nav__theme">
+          <ThemeToggle />
         </div>
       </div>
-    </motion.nav>
+    </nav>
   );
-};
-
-export default Navigation;
+}

@@ -1,0 +1,178 @@
+.studio-nav {
+  --nav-paper: #f5f1e9;
+  --nav-ink: #211b17;
+  --nav-muted: #62574f;
+  --nav-rule: #d7cfc2;
+  --nav-key: #fffcf6;
+  --nav-ember: #c94720;
+  --nav-focus: #a63d1f;
+  --nav-shadow: rgb(50 30 15 / 12%);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--nav-paper);
+  color: var(--nav-ink);
+  box-shadow: 0 1px var(--nav-rule);
+  font: 500 0.875rem/1.25 system-ui, sans-serif;
+}
+
+.studio-nav[data-mode="dark"] {
+  --nav-paper: #211b17;
+  --nav-ink: #f5f1e9;
+  --nav-muted: #d4c8b9;
+  --nav-rule: #51453d;
+  --nav-key: #342b25;
+  --nav-ember: #ff8656;
+  --nav-focus: #ff986f;
+  --nav-shadow: rgb(0 0 0 / 35%);
+}
+
+.studio-nav__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 80rem;
+  min-height: 4rem;
+  padding-inline: clamp(0.75rem, 3vw, 2rem);
+  margin-inline: auto;
+}
+
+.studio-nav :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.studio-nav :is(a, button):focus-visible {
+  outline: 2px solid var(--nav-focus);
+  outline-offset: 2px;
+}
+
+.studio-nav__brand {
+  font-size: clamp(1.0625rem, 4.5vw, 1.25rem);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+}
+
+.studio-nav__brand svg {
+  width: clamp(1.75rem, 8vw, 2.25rem);
+  color: var(--nav-ember);
+}
+
+.studio-nav__group { margin-left: auto; }
+
+.studio-nav__theme button,
+.studio-nav__trigger {
+  justify-content: center;
+  min-width: 2.75rem;
+  padding: 0.5rem;
+  background: var(--nav-key);
+  color: var(--nav-ink);
+  border: 1px solid var(--nav-rule);
+  box-shadow: 0 2px 0 var(--nav-shadow);
+}
+
+.studio-nav__trigger span { display: none; }
+
+.studio-nav__pages {
+  display: none;
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: clamp(0.75rem, 3vw, 2rem);
+  width: min(24rem, 100% - 1.5rem);
+  max-height: calc(100vh - 5rem);
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+  gap: 0.375rem;
+  padding: 0.625rem;
+  border: 1px solid var(--nav-rule);
+  border-radius: 1.125rem;
+  background: var(--nav-paper);
+  box-shadow: 0 3px 0 var(--nav-rule), 0 14px 28px var(--nav-shadow);
+}
+
+.studio-nav__pages[data-open="true"] { display: grid; }
+
+.studio-nav__pages a {
+  width: 100%;
+  padding-inline: 0.75rem;
+  color: var(--nav-muted);
+  letter-spacing: -0.015em;
+}
+
+.studio-nav__pages a[aria-current="page"] {
+  background: var(--nav-ink);
+  color: var(--nav-paper);
+  font-weight: 650;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 20%),
+    0 2px 0 var(--nav-ember), 0 4px 7px var(--nav-shadow);
+}
+
+@media (hover: hover) {
+  .studio-nav__pages a:not([aria-current]):hover,
+  .studio-nav__theme button:hover,
+  .studio-nav__trigger:hover {
+    background: var(--nav-key);
+    color: var(--nav-ink);
+    box-shadow: 0 2px 0 var(--nav-rule), 0 4px 7px var(--nav-shadow);
+    transform: translateY(-1px);
+  }
+}
+
+.studio-nav__pages a:active,
+.studio-nav__trigger:active {
+  transform: translateY(1px);
+}
+
+@media (min-width: 26rem) {
+  .studio-nav__trigger { padding-inline: 0.875rem; }
+  .studio-nav__trigger span { display: inline; }
+}
+
+@media (min-width: 64rem) {
+  .studio-nav__group { flex: 1; }
+  .studio-nav .studio-nav__trigger,
+  .studio-nav__home span,
+  .studio-nav__link svg { display: none; }
+
+  .studio-nav__pages,
+  .studio-nav__pages[data-open="true"] {
+    display: flex;
+    align-items: center;
+    position: static;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .studio-nav__pages li:is(:first-child, :last-child) { margin-left: auto; }
+  .studio-nav__pages .studio-nav__link {
+    min-height: 2.5rem;
+    padding-inline: clamp(0.5rem, 0.95vw, 0.875rem);
+  }
+  .studio-nav__home { justify-content: center; }
+  .studio-nav__home svg { width: 1.25rem; height: 1.25rem; }
+}
+
+@media (min-width: 80rem) {
+  .studio-nav__link svg { display: block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-nav :is(a, button),
+  .studio-nav__theme button div {
+    transition: none;
+    transform: none !important;
+  }
+}
