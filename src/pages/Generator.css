@@ -355,16 +355,11 @@
   background: none;
   text-align: left;
   container-type: inline-size;
-  --sg-halo: 0 1px 2px #fff4de, 0 0 5px #fff4de, 0 0 13px #fff4de;
-}
-.cs-rail__workspace .spark-generator.cs-studio-dark {
-  --sg-halo: 0 1px 2px #180c04, 0 0 5px #180c04, 0 0 13px #180c04;
 }
 .cs-rail__workspace .sg-heading { padding: 0; gap: 0 .75rem; border: 0; align-items: center; }
 .cs-rail__workspace .spark-generator .sg-heading h1 {
   font-size: clamp(1.65rem, 6cqw, 2.2rem);
   white-space: normal;
-  text-shadow: var(--sg-halo);
 }
 .cs-rail__workspace .sg-links { flex-wrap: wrap; gap: 0 1rem; }
 .cs-rail__workspace .sg-layout { display: block; margin-top: .1rem; }
@@ -389,14 +384,13 @@
   padding-left: .65rem;
 }
 .cs-rail__workspace .sg-form :is(label, .sg-link), .cs-rail__workspace .sg-links .sg-link,
-.cs-rail__workspace .sg-form > .sg-note { color: var(--cs-ink); text-shadow: var(--sg-halo); }
+.cs-rail__workspace .sg-form > .sg-note { color: var(--cs-ink); }
 .cs-rail__workspace .sg-link { font-size: .8125rem; font-weight: 650; }
 .cs-rail__workspace .sg-fields { margin-block: .85rem .65rem; gap: .6rem; }
 .cs-rail__workspace .sg-fold {
   width: fit-content;
   border: 0;
   min-height: 2.75rem;
-  text-shadow: var(--sg-halo);
 }
 .cs-rail__workspace .sg-actions { margin-top: .5rem; }
 .cs-rail__workspace .sg-button { padding-inline: .65rem; min-height: 2.8rem; }

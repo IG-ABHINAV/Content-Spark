@@ -22,12 +22,13 @@
 }
 .spark-skip:focus { transform: none; }
 
-/* The workspace viewport belongs to the railway. The palette on a tool
-   provides its text and controls, never a second page behind the train. */
+/* The carriage paints one sheet; nested tools share its theme. */
 .spark-tool.cs-studio,
 .spark-tool > .cs-studio {
   min-height: 0;
   min-width: 0;
+}
+.spark-tool > .cs-studio {
   background-color: transparent;
 }
 .spark-tool-message {

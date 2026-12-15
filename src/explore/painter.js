@@ -2,6 +2,7 @@ import * as T from 'three'
 import { loadLight, enamel, flutedShades } from './finish'
 import { verticesPerSpan, spanBounds, spanFrustum } from './spans'
 import { budget } from './craft'
+import { railContext } from '../components/railMotion'
 import { conductor } from './conductor'
 import { garden } from './garden'
 
@@ -9,6 +10,8 @@ import { garden } from './garden'
 // collision and 360° cameras are kept; only shading quality is reduced.
 // A depth buffer is essential for the window frames and overhead structure.
 export function software(canvas, world, wake) {
+  const ctx = canvas.getContext('2d', { alpha: false })
+  if (!ctx) throw new Error('No available station drawing context')
   const atlas=world.atlas
   const human=conductor(canvas,null,0,wake)
   const flora=garden(canvas,world,null,0,wake)
@@ -29,7 +32,6 @@ export function software(canvas, world, wake) {
     const v = ((c/255)**2.2*(a/142)**2*1.12)**1.048
     curve[c*256+a]=Math.min(255,Math.round(255*(v/(.91+.33*v))**(1/2.2)))
   }
-  const ctx = canvas.getContext('2d', { alpha: false })
   const image = atlas.getContext('2d').getImageData(0, 0, 2048, 2048)
   const signs = new Uint32Array(image.data.buffer)
   const m = new T.Matrix4()
@@ -244,9 +246,9 @@ export function createPainter(canvas, world, wake) {
   const tier=budget(navigator.deviceMemory||6,navigator.hardwareConcurrency||6,navigator.connection?.saveData)
   const low=tier===0
   canvas.dataset.tier=['light','balanced','fine'][tier]
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: !low, powerPreference: low ? 'low-power' : 'default' })
+  const gl = railContext(canvas, low)
   if (!gl) return software(canvas, world, wake)
-  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: !low })
+  const renderer = new T.WebGLRenderer({ canvas, context: gl })
   const scene = new T.Scene()
   const human = conductor(canvas,scene,tier,wake)
   const flora=garden(canvas,world,scene,tier,wake)

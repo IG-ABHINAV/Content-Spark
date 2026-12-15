@@ -1,5 +1,4 @@
-/* Controls sit directly in the railway car. Only the timetable, manifest
-   and editable props have physical surfaces. Size by the car, not the screen. */
+/* Size controls by the carriage sheet, not the screen. */
 .rail-work {
   --rw-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   container-type: inline-size;
@@ -14,14 +13,9 @@
   overflow-wrap: anywhere;
 }
 .cs-rail__workspace .rail-work {
-  --rw-shadow: 0 1px 2px #fff4de, 0 0 5px #fff4de, 0 0 13px #fff4de;
   padding: .3rem .35rem .6rem;
   width: 100%;
   background: none;
-  text-shadow: var(--rw-shadow);
-}
-.cs-rail__workspace .rail-work.cs-studio-dark {
-  --rw-shadow: 0 1px 2px #180c04, 0 0 5px #180c04, 0 0 13px #180c04;
 }
 .rail-work :is(button, a, input, select, textarea) {
   scroll-margin-block: .8rem;

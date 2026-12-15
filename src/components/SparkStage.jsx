@@ -5,6 +5,7 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, LayoutTemplate, Moon, MoveHorizontal, Pause, Play, RadioTower, Sun, Warehouse } from "lucide-react";
 import RailwayFallback from "./RailwayFallback";
+import { autoRide } from "./railMotion";
 import { useTheme } from "../contexts/ThemeContext";
 import "./spark-stage.css";
 
@@ -34,13 +35,18 @@ const motionPreference = () => window.matchMedia("(prefers-reduced-motion: reduc
 const readMotion = () => motionPreference().matches;
 function watchMotion(listener) {
   const query = motionPreference();
+  if (!query.addEventListener) {
+    query.addListener?.(listener);
+    return () => query.removeListener?.(listener);
+  }
   query.addEventListener("change", listener);
   return () => query.removeEventListener("change", listener);
 }
 
-function useTrain(reducedMotion) {
+function useTrain(reducedMotion, overview) {
   const [progress, setProgress] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  // One trip on initial entry only. Back, Pause, and direct room links stay put.
+  const [playing, setPlaying] = useState(() => autoRide(overview, reducedMotion, navigator.connection));
   const current = useRef(0);
 
   const moveTo = useCallback(position => {
@@ -54,22 +60,27 @@ function useTrain(reducedMotion) {
       setPlaying(false);
       return;
     }
-    const started = performance.now();
-    const startPosition = current.current;
+    let previous;
+    let position = current.current;
     let frame;
     function advance(now) {
-      const next = Math.min(1, startPosition + (now - started) / 10500);
+      // Lazy scene compilation or a throttled tab must not skip the whole ride.
+      position = Math.min(1, position + Math.min(100, Math.max(0, now - (previous ?? now))) / 10500);
+      previous = now;
       // The camera smooths between samples; avoid rerendering the SVG every frame.
-      if (next === 1 || next - current.current >= 0.004) moveTo(next);
-      if (next < 1) frame = requestAnimationFrame(advance);
+      if (position === 1 || position - current.current >= 0.004) moveTo(position);
+      if (position < 1) frame = requestAnimationFrame(advance);
       else setPlaying(false);
     }
-    frame = requestAnimationFrame(advance);
-    const pause = () => { if (document.hidden) setPlaying(false); };
-    document.addEventListener("visibilitychange", pause);
+    const visibility = () => {
+      if (document.hidden) setPlaying(false);
+      else if (frame === undefined) frame = requestAnimationFrame(advance);
+    };
+    if (!document.hidden) visibility();
+    document.addEventListener("visibilitychange", visibility);
     return () => {
       cancelAnimationFrame(frame);
-      document.removeEventListener("visibilitychange", pause);
+      document.removeEventListener("visibilitychange", visibility);
     };
   }, [playing, reducedMotion, moveTo]);
 
@@ -117,7 +128,7 @@ export default function SparkStage({ routeTool }) {
   const inside = focusStop !== null;
   const panelId = useId();
   const reducedMotion = useSyncExternalStore(watchMotion, readMotion, () => true);
-  const { progress, playing, toggle, pause } = useTrain(reducedMotion);
+  const { progress, playing, toggle, pause } = useTrain(reducedMotion, route === "/");
   const [readyStop, setReadyStop] = useState(focusStop);
   const [orbit, setOrbit] = useState(0);
   const scene = useRef(null);

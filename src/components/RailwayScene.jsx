@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Link, useLocation } from 'react-router-dom';
+import { railContext, rideResolution } from './railMotion';
 import { nextRailTree, railChoice, tracksidePilot } from './railTree';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import RailwayFallback from './RailwayFallback';
@@ -526,9 +527,10 @@ function makeSet(scene, pilot) {
 }
 
 function mount(canvas, buttons, initial, ready, treeLink, reportTree) {
-  const context = canvas.getContext('webgl2', { antialias: true, powerPreference: 'low-power' });
+  const light = Boolean(navigator.connection?.saveData);
+  const context = railContext(canvas, light);
   if (!context) return null;
-  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const distance = 100;
@@ -546,22 +548,25 @@ function mount(canvas, buttons, initial, ready, treeLink, reportTree) {
   scene.add(key, new THREE.HemisphereLight('#fffdf9', '#e3c9ae', 1.85));
   const set = makeSet(scene, initial.tree);
   let props = initial;
-  let width, height, frame, last = 0;
+  let width, height, frame, resolution, last = 0;
   let travel = clamp(initial.progress, 0, 1);
   let orbit = initial.orbit ?? 0;
   let switching = false;
   let selected = initial.focusStop ?? 0;
   let focus = initial.focusStop == null ? 0 : 1;
   let wasReady = false;
-  const request = () => { if (!frame) frame = requestAnimationFrame(draw); };
+  let disposed = false;
+  const request = () => { if (!disposed && !frame) frame = requestAnimationFrame(draw); };
   const pilot = set.specimen && tracksidePilot(set.specimen, request, state => {
     canvas.dataset.railTree = state;
     reportTree(state);
   });
   function draw(time) {
     frame = 0;
-    if (!width || !height || context.isContextLost()) return;
-    const dt = clamp(time - last, 1, 48);
+    // React can detach the hit targets before passive cleanup cancels this frame.
+    if (disposed || canvas.isConnected === false || !width || !height || context.isContextLost()) return;
+    const elapsed = time - last;
+    const dt = clamp(elapsed, 1, 48);
     last = time;
     const { activeStop, focusStop, reducedMotion } = props;
     const progress = clamp(props.progress, 0, 1);
@@ -634,6 +639,7 @@ function mount(canvas, buttons, initial, ready, treeLink, reportTree) {
       room.visible = cut > 0;
       const p = house.localToWorld(vec(0, 1.23, 0.37)).project(camera);
       const button = buttons[labels.length + i];
+      if (!button) return;
       button.style.left = (1 + p.x) * 50 + '%';
       button.style.top = (1 - p.y) * 50 + '%';
       button.style.width = 3.15 * width / span + 'px';
@@ -649,12 +655,16 @@ function mount(canvas, buttons, initial, ready, treeLink, reportTree) {
       roofLight.visible = activeStop === i;
       const p = wagon.localToWorld(vec(0, 2.28, 0.47)).project(camera);
       const button = buttons[i];
+      if (!button) return;
       button.style.left = (1 + p.x) * 50 + '%';
       button.style.top = (1 - p.y) * 50 + '%';
       button.style.width = 4.04 * width / span + 'px';
       button.style.height = 3.08 * width / span + 'px';
       button.style.transform = `translate(-50%,-50%) rotate(${-Math.atan(Math.tan(wagon.rotation.y - yaw) * Math.sin(tilt))}rad)`;
     });
+    const moving = focus !== target || travel !== progress || orbit !== requestedOrbit;
+    const ratio = resolution(moving, elapsed);
+    if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
     renderer.render(scene, camera);
     if (!wasReady) { wasReady = true; ready(true); }
     if (pilot && focusStop == null && focus === 0) {
@@ -670,12 +680,13 @@ function mount(canvas, buttons, initial, ready, treeLink, reportTree) {
       }
       pilot.select(props.tree);
     }
-    if (focus !== target || travel !== progress || orbit !== requestedOrbit) request();
+    if (moving) request();
   }
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    resolution = rideResolution(width, height, window.devicePixelRatio, light);
+    renderer.setPixelRatio(resolution(false));
     renderer.setSize(width, height, false);
     request();
   }
@@ -688,6 +699,7 @@ function mount(canvas, buttons, initial, ready, treeLink, reportTree) {
   return {
     update(next) { props = next; request(); },
     dispose() {
+      disposed = true;
       observer.disconnect();
       cancelAnimationFrame(frame);
       canvas.removeEventListener('webglcontextlost', lost);

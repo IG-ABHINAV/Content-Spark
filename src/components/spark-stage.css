@@ -96,7 +96,17 @@
   visibility: hidden;
   opacity: 0;
 }
-.cs-rail__workspace .spark-tool.cs-studio { background: transparent; }
+/* An opaque sheet keeps station lettering and moving props out of the text.
+   The native DOM scrolls independently of the adaptive 3D back buffer. */
+.cs-rail__workspace .spark-tool.cs-studio {
+  display: flow-root;
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-line);
+  border-top: 3px solid var(--cs-accent);
+  border-radius: 10px;
+  padding: clamp(8px, 1.15vw, 18px);
+  box-shadow: 0 3px 0 #341e1352, 0 8px 16px #25130729;
+}
 .cs-rail :is(a, button:not(:disabled)) { cursor: pointer; }
 
 /* The railway continues all the way under the controls. Only the individual
