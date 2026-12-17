@@ -1,3 +1,4 @@
+import { requestSparkText, useSparkAI } from '../data/sparkAI.js';
 import { board } from '../data/dispatch.js';
 import { readList, writeSaved } from '../data/records';
 import { useState } from 'react';
@@ -6,9 +7,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
 import './StationTools.css';
 
-const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
-
-const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
 const sampleIdeas = {
   trending: [
     {
@@ -68,6 +66,7 @@ const sampleIdeas = {
 };
 
 const Suggestions = () => {
+  const { enabled: canGenerate, signIn: aiSignIn } = useSparkAI();
   const navigate = useNavigate();
   const { isDarkMode } = useTheme();
   const { state } = useLocation();
@@ -86,7 +85,7 @@ const Suggestions = () => {
 
   // Browsing examples or switching categories never sends content history.
   const generateSuggestions = async () => {
-    if (!apiKey || isLoading) return;
+    if (!canGenerate || isLoading) return;
     setFailedCategory(null);
     setIsLoading(true);
     try {
@@ -110,21 +109,7 @@ const Suggestions = () => {
           break;
       }
 
-      const response = await fetch(
-        `${GEMINI_API_URL}?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-          }),
-        }
-      );
-
-      const data = await response.json();
-      if (data.error) throw new Error(data.error.message);
-
-      const text = data.candidates[0].content.parts[0].text;
+      const text = await requestSparkText('ideas', prompt);
       const jsonMatch = text.match(/\[[\s\S]*\]/);
 
       const results = jsonMatch ? JSON.parse(jsonMatch[0]) : [];
@@ -216,10 +201,11 @@ const Suggestions = () => {
       </div>
       <div className="st-line st-between">
         <p id="suggestions-source" className="st-small st-flex" role="status">
-          {!apiKey ? 'Sample ideas. AI refresh is off in this preview.' :
-            generated[source] ? 'AI suggestions, not live trend data.' : 'Sample ideas. Refresh for AI suggestions.'}
+          {!canGenerate ? 'Sample ideas. AI refresh is available only to the signed-in owner.' :
+            generated[source] ? 'AI suggestions, not live trend data.' : 'Sample ideas. Refresh sends this request to Gemini.'}
         </p>
-        <button disabled={!apiKey || isLoading} onClick={generateSuggestions} aria-describedby="suggestions-source">
+        {aiSignIn && <a className="st-key" href="/api/ai/connect?next=suggestions">Sign in for AI</a>}
+        <button disabled={!canGenerate || isLoading} onClick={generateSuggestions} aria-describedby="suggestions-source">
           <RefreshCw /> {isLoading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>

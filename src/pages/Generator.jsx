@@ -1,3 +1,4 @@
+import { requestSparkText, useSparkAI } from '../data/sparkAI.js';
 import SwitchyardProof from '../components/SwitchyardProof';
 import { DraftScale } from '../components/FreightManifest.jsx';
 import { board, ticket } from '../data/dispatch.js';
@@ -12,10 +13,6 @@ import {
 import { COFFEE_EXAMPLES, COFFEE_TOPIC } from "../data/coffee";
 import { useTheme } from "../contexts/ThemeContext";
 import "./Generator.css";
-
-const GEMINI_API_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
-const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
 
 const EMPTY_BRIEF = {
   topic: "", platform: "youtube", tone: "neutral",
@@ -56,21 +53,6 @@ function contentFrom(data) {
 
 function hasContent({ titles, hashtags, description }) {
   return Boolean(titles.length || hashtags.length || description.trim());
-}
-
-async function requestText(prompt, signal) {
-  if (!apiKey) throw new Error("Live generation needs a Gemini API key.");
-  const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-    signal,
-  });
-  const data = await response.json();
-  if (data.error) throw new Error(data.error.message);
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error("No text was returned. Try another topic.");
-  return text;
 }
 
 function parseContent(text) {
@@ -253,6 +235,7 @@ function Output({ brief, content, sample, onClose }) {
 
 export default function Generator() {
   const { colors } = useTheme();
+  const { enabled: canGenerate, signIn: aiSignIn } = useSparkAI();
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const [incoming, setIncoming] = useState(() => location.state?.railwayDraft);
@@ -321,12 +304,12 @@ export default function Generator() {
   }, [searchParams]);
 
   useEffect(() => {
-    if (!query || !apiKey) return;
+    if (!query || !canGenerate) return;
     const request = new AbortController();
     const timer = setTimeout(async () => {
       const prompt = `Suggest 3 related topics to "${query}" for content creation. Format as plain topics, each on a new line.`;
       try {
-        const text = await requestText(prompt, request.signal);
+        const text = await requestSparkText("topics", prompt, request.signal);
         if (!request.signal.aborted) setSuggestions(text.split("\n").filter(s => s.trim()).slice(0, 3));
       } catch {
         if (!request.signal.aborted) setSuggestions([]);
@@ -338,7 +321,7 @@ export default function Generator() {
       clearTimeout(timer);
       request.abort();
     };
-  }, [query]);
+  }, [query, canGenerate]);
 
   useEffect(() => () => generation.current?.abort(), []);
 
@@ -365,7 +348,7 @@ export default function Generator() {
     setInput(prev => ({ ...prev, [name]: value }));
     setSaved(false);
     setError("");
-    clearSuggestions(apiKey && name === "topic" && value.trim().length > 3 ? value : "");
+    clearSuggestions();
   }
 
   function reset() {
@@ -415,7 +398,7 @@ export default function Generator() {
 
   async function submit(event) {
     event.preventDefault();
-    if (!apiKey) return saveBrief();
+    if (!canGenerate) return saveBrief();
     if (isGenerating || !validate()) return;
     const request = new AbortController();
     generation.current = request;
@@ -424,7 +407,7 @@ export default function Generator() {
     try {
       const languageInstruction = input.language !== "english" ? ` Write all content in ${input.language}.` : "";
       const prompt = `Create engaging content for a ${input.platform} post about "${input.topic}" with a ${input.tone} tone, ${input.contentLength} length, targeted at ${input.targetAudience || "general audience"}.${languageInstruction} Generate: 1. Three catchy titles (JSON array) 2. Five relevant hashtags (JSON array) 3. A compelling description (string). Format as JSON with keys: titles, hashtags, description.`;
-      const text = await requestText(prompt, request.signal);
+      const text = await requestSparkText("post", prompt, request.signal);
       if (request.signal.aborted) return;
       const content = parseContent(text);
       if (!hasContent(content)) throw new Error("No usable content was returned. Please try again.");
@@ -510,13 +493,15 @@ export default function Generator() {
               </div>
             </div>
             <div className="sg-actions">
-              {apiKey && <button className="sg-button sg-primary" type="submit">
+              {canGenerate && <button className="sg-button sg-primary" type="submit">
                 {isGenerating ? <>Generating… <LoaderCircle className="sg-spin" size={18} /></> : <>Generate now <ArrowRight size={18} /></>}
               </button>}
-              <button type="button" className={`sg-button${apiKey ? "" : " sg-primary"}`}
+              <button type="button" className={`sg-button${canGenerate ? "" : " sg-primary"}`}
                 disabled={saved} onClick={saveBrief}>
                 {saved ? <><Check size={17} />Brief saved</> : <><Save size={17} />Save brief</>}
               </button>
+              {canGenerate && input.topic.trim().length > 3 && <button type="button" className="sg-button" disabled={suggesting} onClick={() => clearSuggestions(input.topic.trim())}>Suggest topics</button>}
+              {aiSignIn && <a className="sg-button" href="/api/ai/connect?next=generator">Sign in for AI</a>}
               {!result && <button type="button" className="sg-button sg-mobile-example" onClick={openSample}>
                 View example <ArrowRight size={16} />
               </button>}
@@ -524,8 +509,8 @@ export default function Generator() {
           </fieldset>
           <p id="sg-mode" role="status" className="sg-note">
             {saved ? <>Saved in <Link to="/history">History &amp; drafts</Link> on this device. <Link to="/export" state={{ fromWalk: !!location.state?.fromWalk, railwayExport: { draftId: linked?.id } }}>Export content</Link></>
-              : apiKey ? "Your topic is sent to Gemini for suggestions as you type."
-              : "Preview mode. Save a brief or view a prewritten example. Live generation needs a Gemini API key."}
+              : canGenerate ? "Generate and Suggest topics send the entered brief or topic to Gemini. Nothing is sent as you type."
+              : "Preview mode. Save a brief or view a prewritten example. AI generation is available only to the signed-in owner."}
           </p>
           {input.topic.trim() && !isGenerating && (
             <Link className="sg-link" to="/calendar" state={{ railwaySchedule: calendarPost, fromWalk: !!location.state?.fromWalk }}>

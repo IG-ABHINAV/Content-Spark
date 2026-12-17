@@ -8,5 +8,10 @@
       "src": "/(.*)",
       "dest": "/$1"
     }
-  ]
-} 
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "content-spark-worker-ready": false
+    }
+  }
+}

@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node tools/build-key-free.mjs",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:worker": "node --test worker/index.test.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.0.17",
