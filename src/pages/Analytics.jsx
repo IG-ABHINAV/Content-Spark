@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+// eslint-disable-next-line no-unused-vars
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
@@ -255,7 +256,7 @@ const Analytics = () => {
               {/* Weekly Trend Chart */}
               <ChartCard title="Weekly Performance Trend">
                 <div className="space-y-3">
-                  {analyticsData.weeklyTrend.map((day, index) => (
+                  {analyticsData.weeklyTrend.map((day) => (
                     <div key={day.day} className="flex items-center justify-between">
                       <span className={`text-sm ${colors.text.secondary} w-12`}>{day.day}</span>
                       <div className="flex-1 mx-4">
@@ -277,7 +278,7 @@ const Analytics = () => {
               {/* Platform Distribution */}
               <ChartCard title="Content by Platform">
                 <div className="space-y-4">
-                  {Object.entries(analyticsData.contentByPlatform).map(([platform, count], index) => {
+                  {Object.entries(analyticsData.contentByPlatform).map(([platform, count]) => {
                     const total = Object.values(analyticsData.contentByPlatform).reduce((a, b) => a + b, 0);
                     const percentage = total > 0 ? ((count / total) * 100).toFixed(1) : 0;
                     const colors_map = {
@@ -378,7 +379,7 @@ const Analytics = () => {
             <ChartCard title="Top Performing Content">
               <div className="space-y-4">
                 {analyticsData.topContent.length > 0 ? (
-                  analyticsData.topContent.map((content, index) => (
+                  analyticsData.topContent.map((content) => (
                     <motion.div
                       key={content.id}
                       variants={fadeInUp}
@@ -441,7 +442,7 @@ const Analytics = () => {
                     { label: 'Likes', value: Math.floor(analyticsData.totalEngagement * 0.6), icon: <Heart className="h-4 w-4" />, color: 'text-red-400' },
                     { label: 'Comments', value: Math.floor(analyticsData.totalEngagement * 0.25), icon: <MessageCircle className="h-4 w-4" />, color: 'text-blue-400' },
                     { label: 'Shares', value: Math.floor(analyticsData.totalEngagement * 0.15), icon: <Share className="h-4 w-4" />, color: 'text-green-400' }
-                  ].map((item, index) => (
+                  ].map((item) => (
                     <div key={item.label} className="flex items-center justify-between">
                       <div className="flex items-center">
                         <div className={`${item.color} mr-3`}>{item.icon}</div>

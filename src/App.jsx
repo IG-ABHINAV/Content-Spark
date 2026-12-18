@@ -45,8 +45,8 @@ function Railway() {
   const station = stations.get(path);
   const Tool = station?.Tool;
   const legacyInsights = path === '/analytics';
-  const exploring = path === '/explore';
-  const notFound = !exploring && path !== '/' && !station && !legacyInsights;
+  const exploring = path === '/' || path === '/explore';
+  const notFound = !exploring && path !== '/landing' && !station && !legacyInsights;
   const title = station?.name ?? (exploring ? 'Explore the railway' : notFound ? 'Station not found' : 'Timeline Railway');
 
   useEffect(() => {

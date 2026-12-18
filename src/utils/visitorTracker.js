@@ -32,7 +32,7 @@ export const sendVisitorLog = async () => {
       if (locationResponse.ok) {
         locationData = await locationResponse.json();
       }
-    } catch (err) {
+    } catch {
       console.log('Location fetch skipped');
     }
 
